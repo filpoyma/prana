@@ -1,0 +1,31 @@
+name: Deploy static site
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update /var/www on the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SSH_HOST}" || -z "${SSH_USER}" || -z "${SSH_PRIVATE_KEY}" ]]; then
+            echo "Добавь secrets: SSH_HOST, SSH_USER, SSH_PRIVATE_KEY"
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > ~/.ssh/id
+          chmod 600 ~/.ssh/id
+          ssh-keyscan -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" "bash -s" << 'EOF'
+          set -euo pipefail
+          cd /home/fabrikaflo/prana
+          git pull --ff-only origin main
+          sudo -n /usr/local/sbin/prana-update-static
+          EOF
