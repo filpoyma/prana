@@ -8,11 +8,13 @@ const PORT = Number(process.env.PORT || 8796);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || '/var/www/prana-org.pro/data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
-const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const LEGACY_STATE_FILE = path.join(DATA_DIR, 'state.json');
+const MAPS_FILE = path.join(DATA_DIR, 'maps.json');
 
 const MAX_STATE_BYTES = 2 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const SAFE_ID = /^[a-zA-Z0-9_-]{4,64}$/;
+const MAX_MAPS = 40;
+const SAFE_ID = /^[a-zA-Z0-9_-]{2,64}$/;
 
 const INLINE_SAFE_MIME = new Set([
   'application/pdf',
@@ -25,19 +27,114 @@ const INLINE_SAFE_MIME = new Set([
 
 await fsp.mkdir(UPLOADS_DIR, { recursive: true });
 
-let stateCache = { rev: 0, updatedAt: null, state: null };
-try {
-  const raw = await fsp.readFile(STATE_FILE, 'utf8');
-  const parsed = JSON.parse(raw);
-  if (parsed && typeof parsed === 'object') {
-    stateCache = {
-      rev: Number(parsed.rev) || 1,
-      updatedAt: parsed.updatedAt || null,
-      state: parsed.state ?? null,
-    };
+/** @type {{ maps: Array<{ id: string, name: string, rev: number, createdAt: string, updatedAt: string | null, state: any }> }} */
+let store = { maps: [] };
+
+async function saveStoreAtomic() {
+  const tmpFile = `${MAPS_FILE}.${process.pid}.${Date.now()}.tmp`;
+  await fsp.writeFile(tmpFile, JSON.stringify(store), 'utf8');
+  await fsp.rename(tmpFile, MAPS_FILE);
+}
+
+async function initStore() {
+  try {
+    const raw = await fsp.readFile(MAPS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.maps) && parsed.maps.length > 0) {
+      store = parsed;
+      return;
+    }
+  } catch {
+    // Fall through to legacy migration or fresh init
   }
-} catch {
-  // Fresh state on first boot
+
+  let legacy = null;
+  try {
+    const rawLegacy = await fsp.readFile(LEGACY_STATE_FILE, 'utf8');
+    legacy = JSON.parse(rawLegacy);
+  } catch {
+    // Fresh start
+  }
+
+  const now = new Date().toISOString();
+  store = {
+    maps: [
+      {
+        id: 'main',
+        name: 'Основная карта',
+        rev: Number(legacy?.rev) || 0,
+        createdAt: now,
+        updatedAt: legacy?.updatedAt || null,
+        state: legacy?.state ?? null,
+      },
+    ],
+  };
+  await saveStoreAtomic();
+}
+
+await initStore();
+
+/** @type {Set<http.ServerResponse>} */
+const sseClients = new Set();
+
+function broadcastSync(payload) {
+  if (!sseClients.size) return;
+  const frame = `event: sync\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(frame);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}
+
+setInterval(() => {
+  for (const res of sseClients) {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}, 25_000).unref();
+
+function mapSummary(m) {
+  const nodes = Array.isArray(m.state?.nodes) ? m.state.nodes : [];
+  const groups = Array.isArray(m.state?.groups) ? m.state.groups : [];
+  let docCount = 0;
+  for (const n of [...nodes, ...groups]) {
+    if (Array.isArray(n.docs)) docCount += n.docs.length;
+  }
+  return {
+    id: m.id,
+    name: m.name,
+    rev: m.rev,
+    createdAt: m.createdAt,
+    updatedAt: m.updatedAt,
+    nodeCount: nodes.length,
+    docCount,
+  };
+}
+
+function getMapById(id) {
+  if (id) {
+    const found = store.maps.find((m) => m.id === id);
+    if (found) return found;
+  }
+  return store.maps[0] || null;
+}
+
+function isFileReferencedInAnyMap(docId) {
+  for (const m of store.maps) {
+    const all = [...(m.state?.nodes || []), ...(m.state?.groups || [])];
+    for (const n of all) {
+      if (Array.isArray(n.docs) && n.docs.some((d) => d?.id === docId)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function sendJson(res, status, payload) {
@@ -81,6 +178,11 @@ function readBuffer(req, maxBytes) {
   });
 }
 
+async function readJsonBody(req, maxBytes = MAX_STATE_BYTES) {
+  const buf = await readBuffer(req, maxBytes);
+  return JSON.parse(buf.toString('utf8'));
+}
+
 function sanitizeFilename(rawName) {
   let decoded = 'document';
   if (typeof rawName === 'string' && rawName.trim()) {
@@ -103,6 +205,11 @@ function sanitizeMime(rawMime) {
   return /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(base) ? base : 'application/octet-stream';
 }
 
+function sanitizeMapName(rawName, fallback = 'Копия карты') {
+  const cleaned = String(rawName || '').replace(/[\r\n\0]+/g, ' ').trim().slice(0, 100);
+  return cleaned || fallback;
+}
+
 function validateState(s) {
   if (!s || typeof s !== 'object' || Array.isArray(s)) return 'Invalid state object';
   if (s.schema !== 2) return 'Unsupported schema version';
@@ -115,51 +222,162 @@ function validateState(s) {
   return null;
 }
 
-async function saveStateAtomic(nextState) {
-  const next = {
-    rev: stateCache.rev + 1,
-    updatedAt: new Date().toISOString(),
-    state: nextState,
-  };
-  const tmpFile = `${STATE_FILE}.${process.pid}.${Date.now()}.tmp`;
-  await fsp.writeFile(tmpFile, JSON.stringify(next), 'utf8');
-  await fsp.rename(tmpFile, STATE_FILE);
-  stateCache = next;
-  return next;
-}
-
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
     const method = req.method || 'GET';
+    const clientId = typeof req.headers['x-client-id'] === 'string' ? req.headers['x-client-id'].slice(0, 64) : null;
 
     if (method === 'GET' && pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, rev: stateCache.rev });
+      const mainMap = getMapById('main');
+      return sendJson(res, 200, {
+        ok: true,
+        rev: mainMap?.rev || 0,
+        maps: store.maps.length,
+        clients: sseClients.size,
+      });
+    }
+
+    if (method === 'GET' && pathname === '/api/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, maps: store.maps.map(mapSummary) })}\n\n`);
+      sseClients.add(res);
+      req.on('close', () => sseClients.delete(res));
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/api/maps') {
+      return sendJson(res, 200, { maps: store.maps.map(mapSummary) });
+    }
+
+    if (method === 'POST' && pathname === '/api/maps') {
+      if (store.maps.length >= MAX_MAPS) {
+        return sendJson(res, 400, { error: `Достигнут лимит карт (${MAX_MAPS}). Удалите лишние копии.` });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, MAX_STATE_BYTES);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const sourceMap = body.fromMapId ? store.maps.find((m) => m.id === body.fromMapId) : null;
+      let nextState = null;
+      if (body.state) {
+        const err = validateState(body.state);
+        if (err) return sendJson(res, 400, { error: err });
+        nextState = structuredClone(body.state);
+      } else if (sourceMap?.state) {
+        nextState = structuredClone(sourceMap.state);
+      }
+      const now = new Date().toISOString();
+      const id = 'map-' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+      const defaultName = sourceMap ? `${sourceMap.name} (копия)` : `Карта ${store.maps.length + 1}`;
+      const created = {
+        id,
+        name: sanitizeMapName(body.name, defaultName),
+        rev: 1,
+        createdAt: now,
+        updatedAt: now,
+        state: nextState,
+      };
+      store.maps.push(created);
+      await saveStoreAtomic();
+      broadcastSync({ type: 'maps', mapId: id, clientId });
+      return sendJson(res, 201, {
+        ok: true,
+        map: { ...mapSummary(created), state: created.state },
+        maps: store.maps.map(mapSummary),
+      });
+    }
+
+    const mapMatch = pathname.match(/^\/api\/maps\/([a-zA-Z0-9_-]{2,64})$/);
+    if (mapMatch) {
+      const mapId = mapMatch[1];
+      if (!SAFE_ID.test(mapId)) return sendJson(res, 400, { error: 'Invalid map id' });
+      const idx = store.maps.findIndex((m) => m.id === mapId);
+      if (idx === -1) return sendJson(res, 404, { error: 'Карта не найдена' });
+
+      if (method === 'PATCH') {
+        let body;
+        try {
+          body = await readJsonBody(req, 32 * 1024);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body' });
+        }
+        store.maps[idx].name = sanitizeMapName(body?.name, store.maps[idx].name);
+        store.maps[idx].updatedAt = new Date().toISOString();
+        await saveStoreAtomic();
+        broadcastSync({ type: 'maps', mapId, clientId });
+        return sendJson(res, 200, {
+          ok: true,
+          map: mapSummary(store.maps[idx]),
+          maps: store.maps.map(mapSummary),
+        });
+      }
+
+      if (method === 'DELETE') {
+        if (store.maps.length <= 1) {
+          return sendJson(res, 400, { error: 'Нельзя удалить единственную карту.' });
+        }
+        store.maps.splice(idx, 1);
+        await saveStoreAtomic();
+        broadcastSync({ type: 'maps', mapId, deleted: true, clientId });
+        return sendJson(res, 200, {
+          ok: true,
+          maps: store.maps.map(mapSummary),
+        });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/state') {
+      const reqMapId = url.searchParams.get('map') || 'main';
+      const target = getMapById(reqMapId);
+      if (!target) return sendJson(res, 404, { error: 'Карта не найдена' });
       const since = Number(url.searchParams.get('since') || '-1');
-      if (Number.isFinite(since) && since >= 0 && since === stateCache.rev && stateCache.state !== null) {
+      if (Number.isFinite(since) && since >= 0 && since === target.rev && target.state !== null) {
         res.writeHead(204, { 'Cache-Control': 'no-store' });
         return res.end();
       }
-      return sendJson(res, 200, stateCache);
+      return sendJson(res, 200, {
+        id: target.id,
+        name: target.name,
+        rev: target.rev,
+        updatedAt: target.updatedAt,
+        state: target.state,
+        maps: store.maps.map(mapSummary),
+      });
     }
 
     if (method === 'PUT' && pathname === '/api/state') {
-      const buf = await readBuffer(req, MAX_STATE_BYTES);
+      const reqMapId = url.searchParams.get('map') || 'main';
+      const target = getMapById(reqMapId);
+      if (!target) return sendJson(res, 404, { error: 'Карта не найдена' });
       let body;
       try {
-        body = JSON.parse(buf.toString('utf8'));
+        body = await readJsonBody(req, MAX_STATE_BYTES);
       } catch {
         return sendJson(res, 400, { error: 'Invalid JSON body' });
       }
       const nextState = body?.state ?? body;
       const err = validateState(nextState);
       if (err) return sendJson(res, 400, { error: err });
-      const saved = await saveStateAtomic(nextState);
-      return sendJson(res, 200, { ok: true, rev: saved.rev, updatedAt: saved.updatedAt });
+      target.state = nextState;
+      target.rev = (Number(target.rev) || 0) + 1;
+      target.updatedAt = new Date().toISOString();
+      await saveStoreAtomic();
+      broadcastSync({ type: 'state', mapId: target.id, rev: target.rev, updatedAt: target.updatedAt, clientId });
+      return sendJson(res, 200, {
+        ok: true,
+        id: target.id,
+        rev: target.rev,
+        updatedAt: target.updatedAt,
+      });
     }
 
     if (method === 'POST' && pathname === '/api/files') {
@@ -226,7 +444,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (method === 'DELETE') {
-        await Promise.allSettled([fsp.unlink(filePath), fsp.unlink(metaPath)]);
+        // Keep physical file if another copied map still references it
+        if (!isFileReferencedInAnyMap(id)) {
+          await Promise.allSettled([fsp.unlink(filePath), fsp.unlink(metaPath)]);
+        }
         return sendJson(res, 200, { ok: true });
       }
     }
@@ -239,5 +460,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`prana-org API listening on http://${HOST}:${PORT} (data: ${DATA_DIR})`);
+  console.log(`prana-org API listening on http://${HOST}:${PORT} (data: ${DATA_DIR}, maps: ${store.maps.length})`);
 });

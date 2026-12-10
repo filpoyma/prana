@@ -2487,6 +2487,37 @@ render();
   #pto-prototype .rv-card-doc-badge{min-height:28px;padding:3px 8px}
 }
 
+/* === v0.5 Subprocess list inside cards & Multi-map copy/switcher bar === */
+#pto-prototype .rv-map-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;padding:10px 12px;border:1px solid var(--pto-line);border-radius:10px;background:var(--pto-surface)}
+#pto-prototype .rv-map-bar-label{font-size:11px;font-weight:600;color:var(--pto-muted);white-space:nowrap}
+#pto-prototype .rv-map-select{font:inherit;font-size:12px;font-weight:500;color:var(--pto-ink);background:var(--pto-bg);border:1px solid var(--pto-line);border-radius:7px;padding:6px 10px;min-width:190px;max-width:280px;cursor:pointer}
+#pto-prototype .rv-map-bar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+#pto-prototype .rv-map-bar .pto-button{padding:6px 10px;font-size:12px}
+#pto-prototype .rv-map-bar .pto-button.rv-delete{color:var(--pto-red)}
+
+#pto-prototype .rv-card-sublist{margin:0 11px 9px;padding:7px 8px;border-radius:7px;border:1px solid var(--pto-line);background:color-mix(in srgb,var(--pto-bg) 75%,var(--pto-surface));font-size:11px}
+#pto-prototype .rv-card-subhead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;font-weight:600;letter-spacing:.2px;color:var(--pto-muted);margin-bottom:5px}
+#pto-prototype .rv-card-subitems{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#pto-prototype .rv-card-subitem{display:flex;align-items:center;gap:6px;min-width:0}
+#pto-prototype .rv-sub-check{flex-shrink:0;width:14px;height:14px;min-height:14px;padding:0;border-radius:4px;border:1.5px solid var(--pto-muted);background:var(--pto-surface);display:grid;place-items:center;cursor:pointer;color:#fff;font-size:9px;line-height:1}
+#pto-prototype .rv-sub-check[aria-pressed=true]{background:var(--pto-green);border-color:var(--pto-green)}
+#pto-prototype .rv-card-subitem-text{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--pto-ink);line-height:1.3}
+#pto-prototype .rv-card-subitem[data-done=true] .rv-card-subitem-text{text-decoration:line-through;color:var(--pto-muted)}
+#pto-prototype .rv-sub-more{margin-top:5px;border:0;background:transparent;padding:0;color:var(--pto-blue);font-size:10px;font-weight:500;cursor:pointer;min-height:16px}
+
+#pto-prototype .rv-subs-section{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--pto-line)}
+#pto-prototype .rv-subs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#pto-prototype .rv-subs-head strong{font-size:12px;font-weight:600}
+#pto-prototype .rv-sub-add-row{display:flex;gap:6px;align-items:center}
+#pto-prototype .rv-sub-add-row input{flex:1;min-width:0;padding:7px 9px;font-size:12px}
+#pto-prototype .rv-sub-editor-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#pto-prototype .rv-sub-editor-row{display:flex;align-items:center;gap:5px;min-width:0}
+#pto-prototype .rv-sub-editor-row input[type=text]{flex:1;min-width:0;padding:6px 8px;font-size:12px}
+#pto-prototype .rv-sub-editor-row[data-done=true] input[type=text]{color:var(--pto-muted);text-decoration:line-through}
+#pto-prototype .rv-sub-mini-btn{flex-shrink:0;width:24px;height:24px;min-height:24px;padding:0;border:1px solid var(--pto-line);border-radius:5px;background:var(--pto-surface);color:var(--pto-muted);display:grid;place-items:center;cursor:pointer;font-size:11px}
+@media(hover:hover){#pto-prototype .rv-sub-mini-btn:hover{border-color:var(--pto-blue);color:var(--pto-ink)}#pto-prototype .rv-sub-mini-btn.rv-delete:hover{border-color:var(--pto-red);color:var(--pto-red);background:var(--pto-red-fill)}}
+@media(max-width:650px){#pto-prototype .rv-map-bar-actions{margin-left:0}#pto-prototype .rv-map-select{max-width:100%;width:100%}}
+
 </style>
 <script>
 (()=>{
@@ -2497,7 +2528,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const key='pto-review-v02';
 const baseNodes=[{id:'materials',title:'Подтвердить материалы',sub:'Проект, ВОР, спецификация',tab:'source'},{id:'dates',title:'Подтвердить даты',sub:'Разрешение и закупки',tab:'source'},{id:'certs',title:'Подобрать сертификаты',sub:'Поиск в общем архиве',tab:'certs'},{id:'review',title:'Проверить выбор',sub:'Решение инженера ПТО',tab:'certs'},{id:'pack',title:'Собрать первый блок',sub:'Документы и черновик Excel',tab:'pack'},{id:'handoff',title:'Передать на подпись',sub:'После готовности всей ИТД',tab:'release'}];
 const baseEdges=[['materials','certs','data'],['dates','certs','data'],['certs','review','order'],['review','pack','order'],['pack','handoff','order']].map(([from,to,type],i)=>({id:'base-'+i,from,to,type,note:i===4?'Первый блок недостаточен: требуется подтверждение готовности всего комплекта.':'Пример связи для обсуждения со специалистом.',status:'example',origin:'example'}));
-let db={schema:2,revision:'0.4',nodes:copy(baseNodes).map(n=>({...n,docs:[]})),edges:copy(baseEdges),groups:[],comments:[],notes:[]};
+let db={schema:2,revision:'0.5',nodes:copy(baseNodes).map(n=>({...n,docs:[],subprocesses:[]})),edges:copy(baseEdges),groups:[],comments:[],notes:[]};
 let canStore=false,undoStack=[],mode='work',selection=[],draftAnchor=null,view={page:'task',tab:'certs'},hover=null,modalReturn=null;
 const pinLayer=document.createElement('div');pinLayer.className='rv-pin-layer';app.appendChild(pinLayer);
 const modalLayer=document.createElement('div');modalLayer.className='rv-modal';modalLayer.hidden=true;app.appendChild(modalLayer);
@@ -2513,7 +2544,7 @@ function loadDb(x){if(!x||x.schema!==2||!Array.isArray(x.nodes)||!Array.isArray(
  const edgeIds=new Set();for(const e of x.edges){if(!validId(e.id)||edgeIds.has(e.id)||!ids.has(e.from)||!ids.has(e.to)||e.from===e.to||!types[e.type])throw Error('Неверная связь.');edgeIds.add(e.id)}
  const commentIds=new Set();for(const c of x.comments){if(!validId(c.id)||commentIds.has(c.id)||typeof c.text!=='string'||!c.anchor||typeof c.anchor.key!=='string'||typeof c.anchor.page!=='string'||!Number.isFinite(c.anchor.rx)||!Number.isFinite(c.anchor.ry))throw Error('Неверная пометка.');commentIds.add(c.id)}
  if(!Array.isArray(x.notes))x.notes=[];
- for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[]}
+ for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[];if(!Array.isArray(n.subprocesses))n.subprocesses=[]}
  return x;
 }
 try{localStorage.setItem(key+'-probe','1');localStorage.removeItem(key+'-probe');canStore=true;const saved=localStorage.getItem(key);if(saved)db=loadDb(JSON.parse(saved))}catch(e){}
@@ -2649,7 +2680,7 @@ function rememberView(e){view={page:e.detail.page,tab:e.detail.tab};toolbarRende
 function mapSelectionTarget(e){return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-rv-node]')}
 app.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||!modalLayer.hidden||view.page!=='logic')return;
- const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label,.rv-dock,.rv-card-doc-badge,.rv-edge-handle'))return;
+ const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label,.rv-dock,.rv-card-doc-badge,.rv-edge-handle,.rv-sub-check,.rv-sub-more'))return;
  if(t.closest('.rv-sticky')&&mode!=='pan'&&mode!=='erase')return;
  if(['add-node','sticky','attach','erase'].includes(mode))return;
  if(mode==='pan'){gesture={kind:'pan',startX:e.clientX,startY:e.clientY,camera:{...camera},moved:false};canvas.classList.add('rv-panning');app.setPointerCapture(e.pointerId);return}
@@ -2704,9 +2735,14 @@ app.addEventListener('keydown',e=>{
  const b=e.target.closest('[data-rv-open]');const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];if(b&&delta&&mode==='work'){e.preventDefault();history();moveNode(b.dataset.rvOpen,...delta);historyState()}
 });
 
-// === v0.4 Studio Enhancement: Tool Rail, Card Documents, Sticky Notes, Auto-Layout & Server Sync ===
+// === v0.5 Studio Enhancement: Tool Rail, Card Subprocesses, Card Documents, Multi-Maps & Instant SSE Sync ===
 let serverRev = 0, serverLoaded = false, syncState = 'loading', saveTimer = null, saveInFlight = false, pendingSave = false;
 let attachTargetNodeId = null, uploadingNodeId = null, spacePanPrevMode = null, stickyGesture = null;
+let sseConnected = false, sseSource = null, pendingRemotePull = false, pullingRemote = false;
+const clientId = uid('tab');
+const urlMapParam = new URLSearchParams(location.search).get('map');
+let currentMapId = urlMapParam || 'main';
+let mapsList = [{ id: 'main', name: 'Основная карта', rev: 0 }];
 
 const docFileInput = document.createElement('input');
 docFileInput.type = 'file';
@@ -2730,16 +2766,32 @@ function fileExt(name){
   return m ? m[1].toUpperCase().slice(0, 4) : 'FILE';
 }
 
+function currentMapObj(){
+  return mapsList.find(m => m.id === currentMapId) || mapsList[0] || { id: currentMapId, name: 'Основная карта' };
+}
+
+function syncUrlMapParam(mapId){
+  try {
+    const u = new URL(location.href);
+    if(mapId && mapId !== 'main') u.searchParams.set('map', mapId);
+    else u.searchParams.delete('map');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch {}
+}
+
+function syncLabelText(){
+  if(syncState === 'synced') return sseConnected ? 'Онлайн · мгновенно' : 'Сохранено на сервере';
+  return { loading: 'Загрузка…', saving: 'Сохранение…', offline: 'Только локально' }[syncState] || 'Готово';
+}
+
 function syncBadgeHtml(){
-  const labels = { loading: 'Загрузка…', synced: 'Сохранено на сервере', saving: 'Сохранение…', offline: 'Только локально' };
-  return `<span class="rv-sync-badge" data-sync="${syncState}" aria-live="polite"><span class="rv-sync-dot"></span>${labels[syncState] || 'Готово'}</span>`;
+  return `<span class="rv-sync-badge" data-sync="${syncState}" aria-live="polite"><span class="rv-sync-dot"></span>${syncLabelText()}</span>`;
 }
 
 function updateSyncBadge(){
   app.querySelectorAll('.rv-sync-badge').forEach(el => {
     el.dataset.sync = syncState;
-    const labels = { loading: 'Загрузка…', synced: 'Сохранено на сервере', saving: 'Сохранение…', offline: 'Только локально' };
-    el.innerHTML = `<span class="rv-sync-dot"></span>${labels[syncState] || 'Готово'}`;
+    el.innerHTML = `<span class="rv-sync-dot"></span>${syncLabelText()}`;
   });
 }
 
@@ -2748,7 +2800,14 @@ function ensureLayoutV4(){
   if(!Array.isArray(db.notes)) db.notes = [];
   for(const n of [...db.nodes, ...db.groups]){
     if(!Array.isArray(n.docs)) n.docs = [];
+    if(!Array.isArray(n.subprocesses)) n.subprocesses = [];
   }
+}
+
+function isUserBusyEditing(){
+  if(gesture || stickyGesture || relinkGesture || !modalLayer.hidden) return true;
+  const activeTag = document.activeElement?.tagName;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
 }
 
 async function flushServerSave(){
@@ -2758,9 +2817,9 @@ async function flushServerSave(){
   syncState = 'saving';
   updateSyncBadge();
   try {
-    const res = await fetch('/api/state', {
+    const res = await fetch('/api/state?map=' + encodeURIComponent(currentMapId), {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Client-Id': clientId },
       body: JSON.stringify({ state: db }),
     });
     if(!res.ok) throw new Error('HTTP ' + res.status);
@@ -2775,6 +2834,9 @@ async function flushServerSave(){
     if(pendingSave){
       pendingSave = false;
       flushServerSave();
+    } else if(pendingRemotePull && !isUserBusyEditing()){
+      pendingRemotePull = false;
+      pullLatestFromServer();
     }
   }
 }
@@ -2785,22 +2847,159 @@ function scheduleServerSave(immediate = false){
   if(immediate){ flushServerSave(); return; }
   syncState = 'saving';
   updateSyncBadge();
-  saveTimer = setTimeout(flushServerSave, 350);
+  saveTimer = setTimeout(flushServerSave, 300);
 }
 
 const _origPersist = persist;
 persist = function(options = {}){
-  try { if(canStore) localStorage.setItem(key, JSON.stringify(db)); } catch { canStore = false; }
+  try { if(canStore) localStorage.setItem(key + ':' + currentMapId, JSON.stringify(db)); } catch { canStore = false; }
   updateCount();
   if(options?.skipServer) return;
   scheduleServerSave(!!options?.immediate);
 };
 
-async function initServerSync(){
+async function pullLatestFromServer(force = false){
+  if(!serverLoaded || pullingRemote) return;
+  if(!force && (saveInFlight || saveTimer || isUserBusyEditing())){
+    pendingRemotePull = true;
+    return;
+  }
+  pullingRemote = true;
   try {
-    const res = await fetch('/api/state', { cache: 'no-store' });
+    const q = '/api/state?map=' + encodeURIComponent(currentMapId) + (force ? '' : '&since=' + serverRev);
+    const res = await fetch(q, { cache: 'no-store' });
+    if(res.status === 204) return;
+    if(!res.ok) return;
+    const data = await res.json();
+    if(Array.isArray(data.maps) && data.maps.length) mapsList = data.maps;
+    if(data.id && data.id !== currentMapId){
+      currentMapId = data.id;
+      syncUrlMapParam(currentMapId);
+    }
+    if(data && data.state && (force || Number(data.rev) > serverRev)){
+      const keepInspector = inspector ? { ...inspector } : null;
+      db = loadDb(data.state);
+      serverRev = Number(data.rev) || 1;
+      ensureLayoutV4();
+      if(keepInspector && keepInspector.kind !== 'new'){
+        const stillExists = keepInspector.kind === 'edge'
+          ? db.edges.some(e => e.id === keepInspector.id)
+          : !!nodeBy(keepInspector.id);
+        inspector = stillExists ? keepInspector : null;
+      }
+      persist({ skipServer: true });
+      app.ptoNavigate(view.page, view.tab);
+    }
+  } catch {}
+  finally {
+    pullingRemote = false;
+  }
+}
+
+async function refreshMapsListFromServer(){
+  try {
+    const res = await fetch('/api/maps', { cache: 'no-store' });
+    if(!res.ok) return;
+    const data = await res.json();
+    if(Array.isArray(data.maps) && data.maps.length){
+      mapsList = data.maps;
+      const exists = mapsList.some(m => m.id === currentMapId);
+      if(!exists){
+        await switchMap(mapsList[0].id);
+        report('Текущая копия была удалена другим участником — переключено на «' + mapsList[0].name + '».');
+        return;
+      }
+      const sel = app.querySelector('#rv-map-select');
+      if(sel && !isUserBusyEditing()){
+        sel.innerHTML = mapsList.map(m => `<option value="${esc(m.id)}" ${m.id === currentMapId ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+        const delBtn = app.querySelector('[data-rv-action="delete-map-modal"]');
+        if(delBtn) delBtn.disabled = mapsList.length <= 1;
+      }
+    }
+  } catch {}
+}
+
+function connectSSE(){
+  if(typeof EventSource === 'undefined') return;
+  try {
+    sseSource?.close();
+    sseSource = new EventSource('/api/events');
+    sseSource.addEventListener('connected', () => {
+      sseConnected = true;
+      updateSyncBadge();
+    });
+    sseSource.addEventListener('sync', ev => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if(msg.clientId && msg.clientId === clientId) return;
+        if(msg.type === 'maps'){
+          refreshMapsListFromServer();
+          return;
+        }
+        if(msg.type === 'state' && msg.mapId === currentMapId && Number(msg.rev) > serverRev){
+          pullLatestFromServer(false);
+        }
+      } catch {}
+    });
+    sseSource.onerror = () => {
+      sseConnected = false;
+      updateSyncBadge();
+    };
+  } catch {}
+}
+
+async function switchMap(nextMapId){
+  if(!nextMapId || nextMapId === currentMapId) return;
+  if(saveTimer){
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    await flushServerSave();
+  }
+  currentMapId = nextMapId;
+  syncUrlMapParam(currentMapId);
+  inspector = null;
+  selection = [];
+  undoStack = [];
+  redoStack = [];
+  cameraReady = false;
+  serverRev = 0;
+  syncState = 'loading';
+  updateSyncBadge();
+  try {
+    const res = await fetch('/api/state?map=' + encodeURIComponent(currentMapId), { cache: 'no-store' });
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
+    if(Array.isArray(data.maps) && data.maps.length) mapsList = data.maps;
+    if(data.id) currentMapId = data.id;
+    if(data.state){
+      db = loadDb(data.state);
+      serverRev = Number(data.rev) || 1;
+    } else {
+      db = { schema: 2, revision: '0.5', nodes: copy(baseNodes).map(n => ({ ...n, docs: [], subprocesses: [] })), edges: copy(baseEdges), groups: [], comments: [], notes: [] };
+      serverRev = Number(data.rev) || 0;
+    }
+    syncState = 'synced';
+    ensureLayoutV4();
+    persist({ skipServer: true });
+    app.ptoNavigate(view.page, view.tab);
+    report('Открыта карта: «' + currentMapObj().name + '».');
+  } catch {
+    syncState = 'offline';
+    updateSyncBadge();
+    report('Не удалось загрузить выбранную карту.');
+  }
+}
+
+async function initServerSync(){
+  try {
+    const res = await fetch('/api/state?map=' + encodeURIComponent(currentMapId), { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(Array.isArray(data.maps) && data.maps.length) mapsList = data.maps;
+    if(data.id){
+      currentMapId = data.id;
+      syncUrlMapParam(currentMapId);
+    }
     if(data && data.state){
       db = loadDb(data.state);
       serverRev = Number(data.rev) || 1;
@@ -2815,7 +3014,9 @@ async function initServerSync(){
       serverLoaded = true;
       ensureLayoutV4();
       await flushServerSave();
+      app.ptoNavigate(view.page, view.tab);
     }
+    connectSSE();
   } catch {
     serverLoaded = false;
     syncState = 'offline';
@@ -2823,32 +3024,27 @@ async function initServerSync(){
   }
 }
 
-setInterval(async () => {
-  if(!serverLoaded || saveInFlight || saveTimer || gesture || stickyGesture || !modalLayer.hidden) return;
-  if(document.visibilityState !== 'visible') return;
-  const activeTag = document.activeElement?.tagName;
-  if(['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
-  try {
-    const res = await fetch('/api/state?since=' + serverRev, { cache: 'no-store' });
-    if(res.status === 204) return;
-    if(!res.ok) return;
-    const data = await res.json();
-    if(data && data.state && Number(data.rev) > serverRev){
-      const keepInspector = inspector ? { ...inspector } : null;
-      db = loadDb(data.state);
-      serverRev = Number(data.rev);
-      ensureLayoutV4();
-      if(keepInspector && keepInspector.kind !== 'new'){
-        const stillExists = keepInspector.kind === 'edge'
-          ? db.edges.some(e => e.id === keepInspector.id)
-          : !!nodeBy(keepInspector.id);
-        inspector = stillExists ? keepInspector : null;
+// Fallback poll every 10s (in case SSE is interrupted) + flush deferred remote pull after user finishes typing/dragging
+setInterval(() => {
+  if(!serverLoaded || document.visibilityState !== 'visible') return;
+  if(pendingRemotePull && !saveInFlight && !saveTimer && !isUserBusyEditing()){
+    pendingRemotePull = false;
+    pullLatestFromServer(false);
+    return;
+  }
+  if(!sseConnected) pullLatestFromServer(false);
+}, 4000);
+
+app.addEventListener('focusout', () => {
+  if(pendingRemotePull && !saveInFlight && !saveTimer){
+    setTimeout(() => {
+      if(pendingRemotePull && !isUserBusyEditing()){
+        pendingRemotePull = false;
+        pullLatestFromServer(false);
       }
-      persist({ skipServer: true });
-      app.ptoNavigate(view.page, view.tab);
-    }
-  } catch {}
-}, 6000);
+    }, 200);
+  }
+});
 
 function toolHintText(){
   const hints = {
@@ -2971,10 +3167,41 @@ function stickyHtml(s){
   </aside>`;
 }
 
+function cardSublistHtml(n){
+  const list = Array.isArray(n.subprocesses) ? n.subprocesses : [];
+  if(!list.length) return '';
+  const doneCount = list.filter(s => s.done).length;
+  const shown = list.slice(0, 4);
+  const rest = list.length - shown.length;
+  return `<div class="rv-card-sublist">
+    <div class="rv-card-subhead"><span>Процессы</span><span>${doneCount}/${list.length}</span></div>
+    <ul class="rv-card-subitems">${shown.map(s => `<li class="rv-card-subitem" data-done="${!!s.done}">
+      <button type="button" class="rv-sub-check" data-rv-sub-toggle="${n.id}:${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)}">${s.done ? '✓' : ''}</button>
+      <span class="rv-card-subitem-text" title="${esc(s.title)}">${esc(s.title)}</span>
+    </li>`).join('')}</ul>
+    ${rest > 0 ? `<button type="button" class="rv-sub-more" data-rv-open-subs="${n.id}">+ ещё ${rest}…</button>` : ''}
+  </div>`;
+}
+
+function mapBarHtml(){
+  const cur = currentMapObj();
+  return `<div class="rv-map-bar" aria-label="Управление картами">
+    <span class="rv-map-bar-label">Карта:</span>
+    <select id="rv-map-select" class="rv-map-select" aria-label="Выбрать карту">${mapsList.map(m => `<option value="${esc(m.id)}" ${m.id === cur.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+    <div class="rv-map-bar-actions">
+      <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-modal"><i data-lucide="copy" aria-hidden="true"></i>Копировать карту</button>
+      <button type="button" class="pto-button cursor-interaction" data-rv-action="rename-map-modal" title="Переименовать карту"><i data-lucide="pencil" aria-hidden="true"></i>Переименовать</button>
+      <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-link" title="Скопировать ссылку на эту карту"><i data-lucide="link" aria-hidden="true"></i>Ссылка</button>
+      <button type="button" class="pto-button rv-delete cursor-interaction" data-rv-action="delete-map-modal" ${mapsList.length <= 1 ? 'disabled' : ''} title="Удалить текущую копию"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+    </div>
+  </div>`;
+}
+
 mapView = function(){
   ensureLayoutV4();
   const selected = selection.map(x => x.id);
-  return `<div class="rv-map-header"><div><div class="pto-eyebrow">РАБОЧАЯ КАРТА КОМПАНИИ</div><h1>Карта процесса</h1><p>Выберите инструмент на панели слева, двигайте карточки и прикрепляйте документы прямо к этапам.</p></div>${btn('＋ Добавить процесс','new-node','primary')}</div>
+  return `<div class="rv-map-header"><div><div class="pto-eyebrow">РАБОЧАЯ КАРТА КОМПАНИИ</div><h1>Карта процесса</h1><p>Выберите инструмент на панели слева, двигайте карточки, добавляйте внутренние процессы и документы.</p></div>${btn('＋ Добавить процесс','new-node','primary')}</div>
+  ${mapBarHtml()}
   <div class="rv-studio">
     <div id="rv-map" class="rv-canvas" data-tool="${mode}" aria-label="Редактор карты процесса">
       ${dockHtml()}
@@ -2992,6 +3219,7 @@ mapView = function(){
               <strong>${esc(n.title)}</strong>
               <small>${esc(n.description || n.sub || 'Добавьте описание процесса')}</small>
             </button>
+            ${cardSublistHtml(n)}
             ${n.members ? `<div class="rv-node-members">${n.members.map(id => `<span>${esc(label(id))}</span>`).join('')}</div>` : ''}
             <div class="rv-card-bottom">
               <span>${esc(n.owner || 'Ответственный не указан')}</span>
@@ -3013,9 +3241,30 @@ mapView = function(){
       <span>Панель слева: инструменты (V, H, N, S, L, G, C, D, X) · Колесо: масштаб</span>
     </div>
   </div>
-  <div class="rv-local-note">Карта, стикеры, комментарии и прикреплённые документы синхронизируются с сервером prana-org.pro и видны всем участникам.</div>`;
+  <div class="rv-local-note">Карта, список процессов внутри карточек, стикеры, комментарии и документы синхронизируются с сервером prana-org.pro в реальном времени.</div>`;
 };
 app.ptoRenderLogic = mapView;
+
+function subsInspectorHtml(n){
+  const list = Array.isArray(n.subprocesses) ? n.subprocesses : [];
+  const doneCount = list.filter(s => s.done).length;
+  return `<div class="rv-subs-section" id="rv-inspector-subs">
+    <div class="rv-subs-head">
+      <strong>Процессы внутри карточки (${list.length ? doneCount + '/' + list.length : '0'})</strong>
+    </div>
+    <div class="rv-sub-add-row">
+      <input type="text" id="rv-sub-new" maxlength="160" placeholder="Добавить шаг или подпроцесс…">
+      <button type="button" class="pto-button cursor-interaction" data-rv-action="add-sub" data-id="${n.id}">＋</button>
+    </div>
+    ${list.length ? `<div class="rv-sub-editor-list">${list.map((s, idx) => `<div class="rv-sub-editor-row" data-done="${!!s.done}">
+      <button type="button" class="rv-sub-check" data-rv-sub-toggle="${n.id}:${s.id}" aria-pressed="${!!s.done}" aria-label="Выполнено">${s.done ? '✓' : ''}</button>
+      <input type="text" maxlength="160" value="${esc(s.title)}" data-rv-sub-edit="${n.id}:${s.id}" aria-label="Название подпроцесса">
+      <button type="button" class="rv-sub-mini-btn" data-rv-action="move-sub" data-dir="-1" data-node-id="${n.id}" data-sub-id="${s.id}" ${idx === 0 ? 'disabled' : ''} aria-label="Поднять выше" title="Выше">↑</button>
+      <button type="button" class="rv-sub-mini-btn" data-rv-action="move-sub" data-dir="1" data-node-id="${n.id}" data-sub-id="${s.id}" ${idx === list.length - 1 ? 'disabled' : ''} aria-label="Опустить ниже" title="Ниже">↓</button>
+      <button type="button" class="rv-sub-mini-btn rv-delete" data-rv-action="delete-sub" data-node-id="${n.id}" data-sub-id="${s.id}" aria-label="Удалить шаг" title="Удалить">×</button>
+    </div>`).join('')}</div>` : ''}
+  </div>`;
+}
 
 function docsInspectorHtml(n){
   const list = Array.isArray(n.docs) ? n.docs : [];
@@ -3050,6 +3299,7 @@ inspectorContent = function(){
   const n = inspector.kind === 'new' ? inspector.draft : nodeBy(inspector.id);
   if(!n) return '';
   if(!Array.isArray(n.docs)) n.docs = [];
+  if(!Array.isArray(n.subprocesses)) n.subprocesses = [];
   return `<header><h2>${inspector.kind === 'new' ? 'Новый процесс' : n.members ? 'Общий этап' : 'Карточка процесса'}</h2>${btn('×','close-inspector','','aria-label="Закрыть свойства"')}</header>
     ${editorInput('Название','rv-edit-title',n.title)}
     ${editorInput('Что происходит','rv-edit-description',n.description || n.sub, true)}
@@ -3058,6 +3308,7 @@ inspectorContent = function(){
     ${editorInput('Ответственный','rv-edit-owner',n.owner)}
     <label class="rv-field">Что известно о процессе<select id="rv-edit-truth">${Object.entries(truths).map(([v,t])=>`<option value="${v}" ${v===(n.truth||'proposal')?'selected':''}>${t}</option>`).join('')}</select></label>
     ${n.members ? `<div class="rv-members">${n.members.map(id=>`<span>${esc(label(id))}</span>`).join('')}</div><label class="rv-group-rule"><input type="checkbox" id="rv-edit-wait" ${n.waitAll?'checked':''}>Все процессы внутри должны завершиться перед продолжением</label>` : ''}
+    ${subsInspectorHtml(n)}
     ${docsInspectorHtml(n)}
     <div class="rv-inspector-actions">${btn('Сохранить карточку','save-node','primary')}${inspector.kind !== 'new' ? btn('Пометка','comment-node','','data-id="'+n.id+'"') : ''}</div>
     ${inspector.kind !== 'new' ? `<div class="rv-inspector-actions">${n.members ? btn('Разъединить','ungroup','','data-id="'+n.id+'"') : btn('Удалить процесс','ask-delete-node','rv-delete','data-id="'+n.id+'"')}${n.tab ? btn('Рабочий экран','open-screen','','data-id="'+n.id+'"') : ''}</div><details class="rv-compact"><summary>Переместить кнопками</summary><div class="rv-arrow-keys">${[['up','Вверх'],['left','Влево'],['right','Вправо'],['down','Вниз']].map(([d,t])=>btn(t,'nudge','','data-dir="'+d+'" data-id="'+n.id+'"')).join('')}</div></details>` : ''}
@@ -3157,14 +3408,176 @@ async function deleteDocFromNode(nodeId, docId){
   if(!doc) return;
   if(inspector?.kind !== 'new') history();
   target.docs = target.docs.filter(d => d.id !== docId);
-  fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
   if(inspector?.kind !== 'new'){
     repaint();
-    persist({ immediate: true });
+    await flushServerSave();
+    fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
+  } else {
+    renderInspector();
+    fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
+  }
+  report(`Документ «${doc.name}» удалён из карточки.`);
+}
+
+function resolveNodeForSub(nodeId){
+  return (inspector?.kind === 'new' && inspector.draft.id === nodeId) ? inspector.draft : nodeBy(nodeId);
+}
+
+function addSubprocess(nodeId){
+  const input = app.querySelector('#rv-sub-new');
+  const title = input?.value.trim();
+  if(!title){ input?.focus(); return; }
+  const target = resolveNodeForSub(nodeId);
+  if(!target) return;
+  preserveOpenInspectorInputs(nodeId);
+  if(!Array.isArray(target.subprocesses)) target.subprocesses = [];
+  if(inspector?.kind !== 'new') history();
+  target.subprocesses.push({ id: uid('sub'), title, done: false });
+  if(inspector?.kind !== 'new'){
+    repaint();
   } else {
     renderInspector();
   }
-  report(`Документ «${doc.name}» удалён из карточки.`);
+  requestAnimationFrame(() => {
+    const nextIn = app.querySelector('#rv-sub-new');
+    if(nextIn){ nextIn.value = ''; nextIn.focus(); }
+  });
+}
+
+function toggleSubprocess(nodeId, subId){
+  const target = resolveNodeForSub(nodeId);
+  if(!target || !Array.isArray(target.subprocesses)) return;
+  const sub = target.subprocesses.find(s => s.id === subId);
+  if(!sub) return;
+  preserveOpenInspectorInputs(nodeId);
+  if(inspector?.kind !== 'new') history();
+  sub.done = !sub.done;
+  if(inspector?.kind !== 'new') repaint();
+  else renderInspector();
+}
+
+function moveSubprocess(nodeId, subId, dir){
+  const target = resolveNodeForSub(nodeId);
+  if(!target || !Array.isArray(target.subprocesses)) return;
+  const idx = target.subprocesses.findIndex(s => s.id === subId);
+  const next = idx + Number(dir);
+  if(idx === -1 || next < 0 || next >= target.subprocesses.length) return;
+  preserveOpenInspectorInputs(nodeId);
+  if(inspector?.kind !== 'new') history();
+  [target.subprocesses[idx], target.subprocesses[next]] = [target.subprocesses[next], target.subprocesses[idx]];
+  if(inspector?.kind !== 'new') repaint();
+  else renderInspector();
+}
+
+function deleteSubprocess(nodeId, subId){
+  const target = resolveNodeForSub(nodeId);
+  if(!target || !Array.isArray(target.subprocesses)) return;
+  preserveOpenInspectorInputs(nodeId);
+  if(inspector?.kind !== 'new') history();
+  target.subprocesses = target.subprocesses.filter(s => s.id !== subId);
+  if(inspector?.kind !== 'new') repaint();
+  else renderInspector();
+}
+
+function openCopyMapModal(){
+  const cur = currentMapObj();
+  openModal('Копировать карту', `<p>Будет создана независимая копия «${esc(cur.name)}» со всеми карточками, внутренними процессами, связями, стикерами, комментариями и документами.</p>
+    <label class="rv-field">Название новой копии<input type="text" id="rv-map-name-input" maxlength="100" value="${esc(cur.name + ' (копия)')}"></label>
+    <div class="rv-dialog-actions">${btn('Отмена','close')}${btn('Создать копию','confirm-copy-map','primary')}</div>`);
+}
+
+function openRenameMapModal(){
+  const cur = currentMapObj();
+  openModal('Переименовать карту', `<label class="rv-field">Новое название<input type="text" id="rv-map-name-input" maxlength="100" value="${esc(cur.name)}"></label>
+    <div class="rv-dialog-actions">${btn('Отмена','close')}${btn('Сохранить','confirm-rename-map','primary')}</div>`);
+}
+
+function openDeleteMapModal(){
+  if(mapsList.length <= 1) return;
+  const cur = currentMapObj();
+  openModal('Удалить карту?', `<p>Карта <strong>«${esc(cur.name)}»</strong> будет удалена с сервера. Остальные карты и прикреплённые к ним документы сохранятся.</p>
+    <div class="rv-dialog-actions">${btn('Отмена','close')}${btn('Удалить карту','confirm-delete-map','primary')}</div>`);
+}
+
+async function confirmCopyMap(){
+  const name = modalLayer.querySelector('#rv-map-name-input')?.value.trim();
+  if(!name){ modalLayer.querySelector('#rv-error').textContent = 'Введите название копии.'; return; }
+  try {
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; await flushServerSave(); }
+    const res = await fetch('/api/maps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Id': clientId },
+      body: JSON.stringify({ fromMapId: currentMapId, name, state: db }),
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+    if(Array.isArray(data.maps)) mapsList = data.maps;
+    closeModal();
+    currentMapId = data.map.id;
+    syncUrlMapParam(currentMapId);
+    serverRev = Number(data.map.rev) || 1;
+    inspector = null;
+    undoStack = [];
+    redoStack = [];
+    cameraReady = false;
+    if(data.map.state) db = loadDb(data.map.state);
+    ensureLayoutV4();
+    persist({ skipServer: true });
+    app.ptoNavigate('logic');
+    report('Создана копия карты: «' + data.map.name + '».');
+  } catch(err){
+    modalLayer.querySelector('#rv-error').textContent = 'Не удалось скопировать: ' + err.message;
+  }
+}
+
+async function confirmRenameMap(){
+  const name = modalLayer.querySelector('#rv-map-name-input')?.value.trim();
+  if(!name){ modalLayer.querySelector('#rv-error').textContent = 'Введите название карты.'; return; }
+  try {
+    const res = await fetch('/api/maps/' + encodeURIComponent(currentMapId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Id': clientId },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+    if(Array.isArray(data.maps)) mapsList = data.maps;
+    closeModal();
+    app.ptoNavigate('logic');
+    report('Карта переименована в «' + name + '».');
+  } catch(err){
+    modalLayer.querySelector('#rv-error').textContent = 'Не удалось переименовать: ' + err.message;
+  }
+}
+
+async function confirmDeleteMap(){
+  try {
+    const res = await fetch('/api/maps/' + encodeURIComponent(currentMapId), {
+      method: 'DELETE',
+      headers: { 'X-Client-Id': clientId },
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+    if(Array.isArray(data.maps) && data.maps.length) mapsList = data.maps;
+    closeModal();
+    await switchMap(mapsList[0].id);
+  } catch(err){
+    modalLayer.querySelector('#rv-error').textContent = 'Не удалось удалить: ' + err.message;
+  }
+}
+
+async function copyMapLink(){
+  const u = new URL(location.href);
+  if(currentMapId && currentMapId !== 'main') u.searchParams.set('map', currentMapId);
+  else u.searchParams.delete('map');
+  const link = u.toString();
+  try {
+    if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
+    else throw new Error('no-clipboard');
+    report('Ссылка на карту «' + currentMapObj().name + '» скопирована: ' + link);
+  } catch {
+    report('Ссылка на карту: ' + link);
+  }
 }
 
 function createNodeAt(wx, wy){
@@ -3311,6 +3724,25 @@ app.addEventListener('click', e => {
     return;
   }
 
+  const openSubsBtn = e.target.closest('[data-rv-open-subs]');
+  if(openSubsBtn && mode !== 'erase'){
+    e.preventDefault();
+    e.stopPropagation();
+    const id = openSubsBtn.dataset.rvOpenSubs;
+    nodeDetails(id);
+    requestAnimationFrame(() => app.querySelector('#rv-inspector-subs')?.scrollIntoView({ block: 'nearest' }));
+    return;
+  }
+
+  const subToggle = e.target.closest('[data-rv-sub-toggle]');
+  if(subToggle && mode !== 'erase'){
+    e.preventDefault();
+    e.stopPropagation();
+    const [nodeId, subId] = subToggle.dataset.rvSubToggle.split(':');
+    toggleSubprocess(nodeId, subId);
+    return;
+  }
+
   const stickyColor = e.target.closest('[data-rv-sticky-color]');
   if(stickyColor){
     const s = (db.notes || []).find(x => x.id === stickyColor.dataset.rvStickyColor);
@@ -3352,6 +3784,46 @@ app.addEventListener('click', e => {
     }
     if(a === 'auto-layout'){
       autoLayoutMap();
+      return;
+    }
+    if(a === 'add-sub'){
+      addSubprocess(actBtn.dataset.id);
+      return;
+    }
+    if(a === 'move-sub'){
+      moveSubprocess(actBtn.dataset.nodeId, actBtn.dataset.subId, actBtn.dataset.dir);
+      return;
+    }
+    if(a === 'delete-sub'){
+      deleteSubprocess(actBtn.dataset.nodeId, actBtn.dataset.subId);
+      return;
+    }
+    if(a === 'copy-map-modal'){
+      openCopyMapModal();
+      return;
+    }
+    if(a === 'rename-map-modal'){
+      openRenameMapModal();
+      return;
+    }
+    if(a === 'delete-map-modal'){
+      openDeleteMapModal();
+      return;
+    }
+    if(a === 'copy-map-link'){
+      copyMapLink();
+      return;
+    }
+    if(a === 'confirm-copy-map'){
+      confirmCopyMap();
+      return;
+    }
+    if(a === 'confirm-rename-map'){
+      confirmRenameMap();
+      return;
+    }
+    if(a === 'confirm-delete-map'){
+      confirmDeleteMap();
       return;
     }
   }
@@ -3438,11 +3910,46 @@ app.addEventListener('pointerup', e => {
 
 app.addEventListener('input', e => {
   const ta = e.target.closest('[data-rv-sticky-text]');
-  if(!ta) return;
-  const s = (db.notes || []).find(x => x.id === ta.dataset.rvStickyText);
-  if(s){
-    s.text = ta.value;
-    persist();
+  if(ta){
+    const s = (db.notes || []).find(x => x.id === ta.dataset.rvStickyText);
+    if(s){
+      s.text = ta.value;
+      persist();
+    }
+    return;
+  }
+  const subEdit = e.target.closest('[data-rv-sub-edit]');
+  if(subEdit){
+    const [nodeId, subId] = subEdit.dataset.rvSubEdit.split(':');
+    const target = resolveNodeForSub(nodeId);
+    const sub = target?.subprocesses?.find(s => s.id === subId);
+    if(sub){
+      sub.title = subEdit.value;
+      const cardItem = app.querySelector(`[data-rv-node="${nodeId}"] [data-rv-sub-toggle="${nodeId}:${subId}"] + .rv-card-subitem-text`);
+      if(cardItem){
+        cardItem.textContent = sub.title;
+        cardItem.title = sub.title;
+      }
+      if(inspector?.kind !== 'new') persist();
+    }
+  }
+});
+
+app.addEventListener('change', e => {
+  if(e.target.id === 'rv-map-select'){
+    switchMap(e.target.value);
+  }
+});
+
+app.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && e.target.id === 'rv-sub-new'){
+    e.preventDefault();
+    const addBtn = app.querySelector('[data-rv-action="add-sub"]');
+    if(addBtn) addSubprocess(addBtn.dataset.id);
+  }
+  if(e.key === 'Enter' && e.target.id === 'rv-map-name-input'){
+    e.preventDefault();
+    modalLayer.querySelector('[data-rv-action="confirm-copy-map"],[data-rv-action="confirm-rename-map"]')?.click();
   }
 });
 
@@ -3508,10 +4015,18 @@ document.addEventListener('keyup', e => {
   }
 });
 
-// Enhance feedbackText with attached docs & sticky notes
+// Enhance feedbackText with subprocesses, attached docs & sticky notes
 const _origFeedbackText = feedbackText;
 feedbackText = function(){
-  const lines = [_origFeedbackText()];
+  const lines = ['Карта: ' + currentMapObj().name, '', _origFeedbackText()];
+  const withSubs = [...db.nodes, ...db.groups].filter(n => Array.isArray(n.subprocesses) && n.subprocesses.length);
+  if(withSubs.length){
+    lines.push('', 'ПРОЦЕССЫ ВНУТРИ КАРТОЧЕК');
+    for(const n of withSubs){
+      lines.push(n.title + ':');
+      for(const s of n.subprocesses) lines.push('  ' + (s.done ? '[x] ' : '[ ] ') + s.title);
+    }
+  }
   const withDocs = [...db.nodes, ...db.groups].filter(n => Array.isArray(n.docs) && n.docs.length);
   if(withDocs.length){
     lines.push('', 'ПРИКРЕПЛЁННЫЕ ДОКУМЕНТЫ');
