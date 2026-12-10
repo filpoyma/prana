@@ -1,0 +1,1540 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(__dirname, 'source', 'pto-prototype-2.html');
+const OUT = path.join(__dirname, 'index.html');
+
+let html = fs.readFileSync(SRC, 'utf8');
+
+function replaceExact(str, target, replacement, label) {
+  const idx = str.indexOf(target);
+  if (idx === -1) throw new Error(`Target not found for: ${label}`);
+  if (str.indexOf(target, idx + 1) !== -1) throw new Error(`Target not unique for: ${label}`);
+  return str.slice(0, idx) + replacement + str.slice(idx + target.length);
+}
+
+// 1. Language, noindex, and CSP connect-src 'self'
+html = replaceExact(
+  html,
+  '<html lang="en" data-visualize-standalone>',
+  '<html lang="ru" data-visualize-standalone>',
+  'html lang'
+);
+html = replaceExact(
+  html,
+  '<meta name="referrer" content="no-referrer">',
+  '<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex, nofollow">',
+  'robots meta'
+);
+html = replaceExact(
+  html,
+  "connect-src blob: data:;",
+  "connect-src 'self' blob: data:;",
+  'CSP connect-src'
+);
+
+// 2. Fix standalone anchor link handling so <a href="/api/files/..."> opens/downloads normally
+html = replaceExact(
+  html,
+  `    event.preventDefault();
+    openExternal({ href });`,
+  `    if (hostPort != null) {
+      event.preventDefault();
+      openExternal({ href });
+    }`,
+  'standalone link handler'
+);
+
+// 3. Preserve docs & notes in loadDb
+html = replaceExact(
+  html,
+  ` if(x.nodes.length+x.edges.length+x.groups.length+x.comments.length>600)throw Error('Слишком большой набор замечаний.');`,
+  ` if(x.nodes.length+x.edges.length+x.groups.length+x.comments.length+(Array.isArray(x.notes)?x.notes.length:0)>800)throw Error('Слишком большой набор замечаний.');`,
+  'loadDb size cap'
+);
+html = replaceExact(
+  html,
+  ` return x;\n}`,
+  ` if(!Array.isArray(x.notes))x.notes=[];
+ for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[]}
+ return x;
+}`,
+  'loadDb normalize docs/notes'
+);
+
+// 4. Add initial notes array on db
+html = replaceExact(
+  html,
+  `let db={schema:2,revision:'0.3',nodes:copy(baseNodes),edges:copy(baseEdges),groups:[],comments:[]};`,
+  `let db={schema:2,revision:'0.4',nodes:copy(baseNodes).map(n=>({...n,docs:[]})),edges:copy(baseEdges),groups:[],comments:[],notes:[]};`,
+  'init db notes/docs'
+);
+
+// 5. Guard existing click capture / hover / pointer handlers from intercepting the new dock, stickies, or new tools
+html = replaceExact(
+  html,
+  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.pto-notice,.rv-canvas-controls,.rv-inspector'))return;`,
+  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.pto-notice,.rv-canvas-controls,.rv-inspector,.rv-dock,.rv-sticky'))return;
+ if(['pan','add-node','sticky','attach','erase'].includes(mode))return;`,
+  'capture click guard'
+);
+html = replaceExact(
+  html,
+  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal'))return;`,
+  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.rv-dock'))return;`,
+  'hover guard'
+);
+html = replaceExact(
+  html,
+  `const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label'))return;`,
+  `const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label,.rv-dock,.rv-card-doc-badge,.rv-edge-handle'))return;
+ if(t.closest('.rv-sticky')&&mode!=='pan'&&mode!=='erase')return;
+ if(['add-node','sticky','attach','erase'].includes(mode))return;
+ if(mode==='pan'){gesture={kind:'pan',startX:e.clientX,startY:e.clientY,camera:{...camera},moved:false};canvas.classList.add('rv-panning');app.setPointerCapture(e.pointerId);return}`,
+  'pointerdown dock/pan/modes guard'
+);
+html = replaceExact(
+  html,
+  `if(t.dataset.rvNode){nodeDetails(t.dataset.rvNode);return}`,
+  `if(t.dataset.rvNode&&mode==='work'){nodeDetails(t.dataset.rvNode);return}`,
+  'rvNode click guard'
+);
+html = replaceExact(
+  html,
+  `if(g.kind==='link'){drawMap();const target=mapSelectionTarget(e),to=target?.dataset.rvNode;
+  if(to&&to!==g.from){selection=[{id:g.from,title:label(g.from)},{id:to,title:label(to)}];const port=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-rv-port]');const toSide=port?.dataset.side||edgePoints({from:g.from,to})?.toSide||'left';draftPorts={fromPort:g.side,toPort:toSide};relationModal('link');return}`,
+  `if(g.kind==='link'){drawMap();const snap=typeof findSnapPort==='function'?findSnapPort(e.clientX,e.clientY,g.from):null;const target=snap?.nodeEl||mapSelectionTarget(e),to=snap?.nodeId||target?.dataset.rvNode;
+  if(to&&to!==g.from){selection=[{id:g.from,title:label(g.from)},{id:to,title:label(to)}];const toSide=snap?.side||edgePoints({from:g.from,to})?.toSide||'left';draftPorts={fromPort:g.side,toPort:toSide,pinPorts:true};relationModal('link');return}`,
+  'link drop magnetic snap'
+);
+
+// 6. Inject v0.4 CSS right before </style> of the review stylesheet
+const studioCss = `
+/* === v0.4 Studio: Photoshop Tool Rail, Sticky Notes, Card Documents & Server Sync === */
+#pto-prototype .rv-sync-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--pto-muted);padding:4px 9px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);white-space:nowrap}
+#pto-prototype .rv-sync-dot{width:7px;height:7px;border-radius:50%;background:var(--pto-green);flex-shrink:0}
+#pto-prototype .rv-sync-badge[data-sync=saving] .rv-sync-dot{background:var(--pto-amber)}
+#pto-prototype .rv-sync-badge[data-sync=offline] .rv-sync-dot{background:var(--pto-red)}
+#pto-prototype .rv-sync-badge[data-sync=loading] .rv-sync-dot{background:var(--pto-blue)}
+
+#pto-prototype .rv-dock{position:absolute;top:14px;left:14px;z-index:8;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border:1px solid var(--pto-line);border-radius:12px;background:color-mix(in srgb,var(--pto-surface) 94%,transparent);backdrop-filter:blur(8px);box-shadow:0 8px 26px #101d3318;user-select:none}
+#pto-prototype .rv-dock-group{display:flex;flex-direction:column;align-items:center;gap:3px}
+#pto-prototype .rv-dock-sep{width:24px;height:0;border:0;border-top:1px solid var(--pto-line);margin:3px 0}
+#pto-prototype .rv-dock-btn{position:relative;display:grid;place-items:center;min-inline-size:36px;min-block-size:36px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--pto-ink);cursor:pointer}
+@media(prefers-reduced-motion:no-preference){#pto-prototype .rv-dock-btn{transition:background-color 140ms,border-color 140ms,color 140ms}}
+@media(hover:hover){#pto-prototype .rv-dock-btn:not([aria-disabled=true]):hover{background:var(--pto-bg);border-color:var(--pto-line)}}
+#pto-prototype .rv-dock-btn[aria-pressed=true]{background:var(--pto-blue-fill);color:var(--pto-blue);border-color:var(--pto-blue);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pto-blue) 28%,transparent)}
+#pto-prototype .rv-dock-btn[data-dock-tool=erase][aria-pressed=true]{background:var(--pto-red-fill);color:var(--pto-red);border-color:var(--pto-red);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pto-red) 28%,transparent)}
+#pto-prototype .rv-dock-btn[aria-disabled=true]{opacity:.35;cursor:not-allowed}
+#pto-prototype .rv-dock-btn:focus-visible{outline:2px solid var(--pto-blue);outline-offset:2px}
+#pto-prototype .rv-dock-btn svg{width:17px;height:17px;stroke-width:1.75}
+#pto-prototype .rv-dock-key{position:absolute;right:2px;bottom:1px;font-size:8px;line-height:1;font-weight:600;opacity:.55;pointer-events:none;font-family:var(--font-mono)}
+#pto-prototype .rv-dock-btn[aria-pressed=true] .rv-dock-key{opacity:.85}
+@media(forced-colors:active){#pto-prototype .rv-dock-btn[aria-pressed=true]{outline:2px solid Highlight;color:HighlightText;background:Highlight}}
+
+#pto-prototype .rv-canvas-controls{left:72px}
+#pto-prototype .rv-canvas[data-tool=pan]{cursor:grab}
+#pto-prototype .rv-canvas[data-tool=pan].rv-panning{cursor:grabbing}
+#pto-prototype .rv-canvas[data-tool=pan] .rv-map-node,#pto-prototype .rv-canvas[data-tool=pan] .rv-card-body,#pto-prototype .rv-canvas[data-tool=pan] .rv-sticky{cursor:grab}
+#pto-prototype .rv-canvas[data-tool=add-node],#pto-prototype .rv-canvas[data-tool=sticky],#pto-prototype .rv-canvas[data-tool=comment]{cursor:crosshair}
+#pto-prototype .rv-canvas[data-tool=attach] .rv-map-node,#pto-prototype .rv-canvas[data-tool=attach] .rv-card-body{cursor:copy}
+#pto-prototype .rv-canvas[data-tool=erase] .rv-map-node,#pto-prototype .rv-canvas[data-tool=erase] .rv-sticky,#pto-prototype .rv-canvas[data-tool=erase] .rv-edge-label{cursor:pointer}
+@media(hover:hover){
+  #pto-prototype .rv-canvas[data-tool=attach] .rv-map-node:hover{outline:2px dashed var(--pto-blue);outline-offset:3px}
+  #pto-prototype .rv-canvas[data-tool=erase] .rv-map-node:hover,#pto-prototype .rv-canvas[data-tool=erase] .rv-sticky:hover,#pto-prototype .rv-canvas[data-tool=erase] .rv-edge-label:hover{outline:2px solid var(--pto-red);outline-offset:3px}
+}
+#pto-prototype .rv-map-node.rv-drop-active{outline:3px dashed var(--pto-blue)!important;outline-offset:4px;background:var(--pto-blue-fill)!important}
+#pto-prototype .rv-map-node .rv-port{transition:transform 120ms,background-color 120ms,opacity 120ms}
+#pto-prototype .rv-map-node .rv-port.rv-port-snap{background:var(--pto-blue);transform:scale(1.25)}
+#pto-prototype .rv-edge-label.rv-edge-label-compact{font-size:10px;padding:2px 5px}
+#pto-prototype .rv-map-links .rv-edge.rv-edge-ghost{opacity:.22;stroke-dasharray:4 4}
+#pto-prototype .rv-edge-handles{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+#pto-prototype .rv-edge-handle{position:absolute;width:20px;height:20px;min-height:20px;padding:0;border-radius:50%;border:2.5px solid var(--pto-blue);background:var(--pto-surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--pto-blue) 22%,transparent),0 2px 8px #101d3330;transform:translate(-50%,-50%);pointer-events:auto;cursor:grab;touch-action:none;display:grid;place-items:center}
+#pto-prototype .rv-edge-handle::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--pto-blue)}
+#pto-prototype .rv-edge-handle:active{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
+@media(hover:hover){#pto-prototype .rv-edge-handle:hover{transform:translate(-50%,-50%) scale(1.18);box-shadow:0 0 0 6px color-mix(in srgb,var(--pto-blue) 28%,transparent)}}
+@media(pointer:coarse){#pto-prototype .rv-edge-handle{width:30px;height:30px;min-height:30px}}
+
+/* Card top right actions & mini document badge */
+#pto-prototype .rv-card-top-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#pto-prototype .rv-card-doc-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;border:1px solid color-mix(in srgb,var(--pto-blue) 35%,var(--pto-line));background:var(--pto-blue-fill);color:var(--pto-blue);font-size:11px;font-weight:600;line-height:1.2;cursor:pointer;min-height:22px}
+#pto-prototype .rv-card-doc-badge svg{width:12px;height:12px;stroke-width:2}
+@media(hover:hover){#pto-prototype .rv-card-doc-badge:hover{border-color:var(--pto-blue);filter:brightness(.97)}}
+
+/* Inspector documents section */
+#pto-prototype .rv-docs-section{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--pto-line)}
+#pto-prototype .rv-docs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#pto-prototype .rv-docs-head strong{font-size:12px;font-weight:600}
+#pto-prototype .rv-doc-dropzone{width:100%;border:1.5px dashed var(--pto-line);border-radius:8px;padding:10px 12px;text-align:center;background:var(--pto-bg);cursor:pointer;font-size:11px;color:var(--pto-muted);display:flex;flex-direction:column;align-items:center;gap:4px}
+#pto-prototype .rv-doc-dropzone.rv-drop-active{border-color:var(--pto-blue);background:var(--pto-blue-fill);color:var(--pto-blue)}
+#pto-prototype .rv-doc-dropzone strong{color:var(--pto-blue);font-weight:500;font-size:12px}
+#pto-prototype .rv-doc-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#pto-prototype .rv-doc-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--pto-line);border-radius:7px;background:var(--pto-surface);min-width:0}
+#pto-prototype .rv-doc-ext{flex-shrink:0;min-width:34px;height:26px;padding:0 4px;border-radius:5px;background:var(--pto-blue-fill);color:var(--pto-blue);font-size:9px;font-weight:700;display:grid;place-items:center;letter-spacing:.3px}
+#pto-prototype .rv-doc-info{min-width:0;flex:1}
+#pto-prototype .rv-doc-name{display:block;font-size:12px;font-weight:500;color:var(--pto-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
+#pto-prototype .rv-doc-name:hover{color:var(--pto-blue);text-decoration:underline}
+#pto-prototype .rv-doc-meta{display:block;font-size:10px;color:var(--pto-muted)}
+#pto-prototype .rv-doc-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+#pto-prototype .rv-doc-icon-btn{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:5px;background:transparent;color:var(--pto-muted);cursor:pointer;text-decoration:none}
+@media(hover:hover){#pto-prototype .rv-doc-icon-btn:hover{background:var(--pto-bg);color:var(--pto-ink)}}
+#pto-prototype .rv-doc-icon-btn.rv-delete:hover{background:var(--pto-red-fill);color:var(--pto-red)}
+#pto-prototype .rv-doc-icon-btn svg{width:14px;height:14px}
+
+/* Sticky notes on canvas */
+#pto-prototype .rv-sticky{position:absolute;width:206px;min-height:132px;border-radius:10px;border:1px solid var(--st-border,#e5cf75);background:var(--st-bg,light-dark(#fff9d6,#3b341c));color:var(--pto-ink);box-shadow:0 6px 18px #101d3314;display:flex;flex-direction:column;z-index:2;touch-action:none}
+#pto-prototype .rv-sticky[data-color=blue]{--st-bg:light-dark(#e9f3ff,#1c2e45);--st-border:light-dark(#b7d4ff,#3a5980)}
+#pto-prototype .rv-sticky[data-color=green]{--st-bg:light-dark(#e7f8ef,#1c382c);--st-border:light-dark(#a8dfc3,#346652)}
+#pto-prototype .rv-sticky[data-color=pink]{--st-bg:light-dark(#fdecf2,#402230);--st-border:light-dark(#f3bfd1,#6e3a52)}
+#pto-prototype .rv-sticky-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 5px;border-bottom:1px solid color-mix(in srgb,var(--st-border,#e5cf75) 55%,transparent);cursor:grab;user-select:none}
+#pto-prototype .rv-sticky-colors{display:flex;align-items:center;gap:5px}
+#pto-prototype .rv-sticky-swatch{width:13px;height:13px;min-height:13px;border-radius:50%;padding:0;border:1.5px solid #0002;cursor:pointer}
+#pto-prototype .rv-sticky-swatch[data-swatch=yellow]{background:#f7d865}
+#pto-prototype .rv-sticky-swatch[data-swatch=blue]{background:#7bb4ff}
+#pto-prototype .rv-sticky-swatch[data-swatch=green]{background:#6ed2a1}
+#pto-prototype .rv-sticky-swatch[data-swatch=pink]{background:#f195b6}
+#pto-prototype .rv-sticky-swatch[aria-pressed=true]{outline:2px solid var(--pto-ink);outline-offset:1px}
+#pto-prototype .rv-sticky-del{border:0;background:transparent;color:var(--pto-muted);width:22px;height:22px;min-height:22px;padding:0;border-radius:5px;display:grid;place-items:center;cursor:pointer;font-size:14px;line-height:1}
+@media(hover:hover){#pto-prototype .rv-sticky-del:hover{background:#0001;color:var(--pto-red)}}
+#pto-prototype .rv-sticky-text{width:100%;flex:1;min-height:94px;border:0;background:transparent;color:var(--pto-ink);padding:8px 10px;resize:none;font:inherit;font-size:12px;line-height:1.45;outline:none}
+#pto-prototype .rv-sticky-text::placeholder{color:color-mix(in srgb,var(--pto-ink) 45%,transparent)}
+
+@media(max-width:750px){
+  #pto-prototype .rv-dock{top:10px;left:10px;right:10px;flex-direction:row;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;padding:5px 6px}
+  #pto-prototype .rv-dock-group{flex-direction:row}
+  #pto-prototype .rv-dock-sep{width:0;height:22px;border-top:0;border-left:1px solid var(--pto-line);margin:0 3px}
+  #pto-prototype .rv-canvas-controls{left:10px;bottom:10px}
+}
+@media(pointer:coarse){
+  #pto-prototype .rv-dock-btn{min-inline-size:44px;min-block-size:44px}
+  #pto-prototype .rv-card-doc-badge{min-height:28px;padding:3px 8px}
+}
+`;
+
+html = replaceExact(
+  html,
+  `@media(pointer:coarse){#pto-prototype .rv-map-node .rv-port::before{content:'';position:absolute;inset:-10px}#pto-prototype .rv-map-node .rv-port{width:24px;height:24px;min-height:24px}#pto-prototype .rv-port[data-side=right]{right:-12px;top:calc(50% - 12px)}#pto-prototype .rv-port[data-side=left]{left:-12px;top:calc(50% - 12px)}#pto-prototype .rv-port[data-side=top]{top:-12px;left:calc(50% - 12px)}#pto-prototype .rv-port[data-side=bottom]{bottom:-12px;left:calc(50% - 12px)}#pto-prototype .rv-canvas-controls button{min-height:44px}}
+</style>`,
+  `@media(pointer:coarse){#pto-prototype .rv-map-node .rv-port::before{content:'';position:absolute;inset:-10px}#pto-prototype .rv-map-node .rv-port{width:24px;height:24px;min-height:24px}#pto-prototype .rv-port[data-side=right]{right:-12px;top:calc(50% - 12px)}#pto-prototype .rv-port[data-side=left]{left:-12px;top:calc(50% - 12px)}#pto-prototype .rv-port[data-side=top]{top:-12px;left:calc(50% - 12px)}#pto-prototype .rv-port[data-side=bottom]{bottom:-12px;left:calc(50% - 12px)}#pto-prototype .rv-canvas-controls button{min-height:44px}}
+${studioCss}
+</style>`,
+  'inject studioCss'
+);
+
+// 7. Inject v0.4 Studio JS right before initialization at the end of the review IIFE
+const studioJs = `
+// === v0.4 Studio Enhancement: Tool Rail, Card Documents, Sticky Notes, Auto-Layout & Server Sync ===
+let serverRev = 0, serverLoaded = false, syncState = 'loading', saveTimer = null, saveInFlight = false, pendingSave = false;
+let attachTargetNodeId = null, uploadingNodeId = null, spacePanPrevMode = null, stickyGesture = null;
+
+const docFileInput = document.createElement('input');
+docFileInput.type = 'file';
+docFileInput.multiple = true;
+docFileInput.hidden = true;
+app.appendChild(docFileInput);
+
+function refreshIcons(){
+  if(typeof lucide !== 'undefined') lucide.createIcons({ attrs: { width: 16, height: 16 } });
+}
+
+function fmtBytes(bytes){
+  const n = Number(bytes) || 0;
+  if(n < 1024) return n + ' Б';
+  if(n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' КБ';
+  return (n / (1024 * 1024)).toFixed(1) + ' МБ';
+}
+
+function fileExt(name){
+  const m = String(name || '').match(/\\.([a-zA-Z0-9]{1,5})$/);
+  return m ? m[1].toUpperCase().slice(0, 4) : 'FILE';
+}
+
+function syncBadgeHtml(){
+  const labels = { loading: 'Загрузка…', synced: 'Сохранено на сервере', saving: 'Сохранение…', offline: 'Только локально' };
+  return \`<span class="rv-sync-badge" data-sync="\${syncState}" aria-live="polite"><span class="rv-sync-dot"></span>\${labels[syncState] || 'Готово'}</span>\`;
+}
+
+function updateSyncBadge(){
+  app.querySelectorAll('.rv-sync-badge').forEach(el => {
+    el.dataset.sync = syncState;
+    const labels = { loading: 'Загрузка…', synced: 'Сохранено на сервере', saving: 'Сохранение…', offline: 'Только локально' };
+    el.innerHTML = \`<span class="rv-sync-dot"></span>\${labels[syncState] || 'Готово'}\`;
+  });
+}
+
+function ensureLayoutV4(){
+  ensureLayout();
+  if(!Array.isArray(db.notes)) db.notes = [];
+  for(const n of [...db.nodes, ...db.groups]){
+    if(!Array.isArray(n.docs)) n.docs = [];
+  }
+}
+
+async function flushServerSave(){
+  if(!serverLoaded) return;
+  if(saveInFlight){ pendingSave = true; return; }
+  saveInFlight = true;
+  syncState = 'saving';
+  updateSyncBadge();
+  try {
+    const res = await fetch('/api/state', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: db }),
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(typeof data.rev === 'number') serverRev = data.rev;
+    syncState = 'synced';
+  } catch {
+    syncState = 'offline';
+  } finally {
+    saveInFlight = false;
+    updateSyncBadge();
+    if(pendingSave){
+      pendingSave = false;
+      flushServerSave();
+    }
+  }
+}
+
+function scheduleServerSave(immediate = false){
+  if(!serverLoaded) return;
+  clearTimeout(saveTimer);
+  if(immediate){ flushServerSave(); return; }
+  syncState = 'saving';
+  updateSyncBadge();
+  saveTimer = setTimeout(flushServerSave, 350);
+}
+
+const _origPersist = persist;
+persist = function(options = {}){
+  try { if(canStore) localStorage.setItem(key, JSON.stringify(db)); } catch { canStore = false; }
+  updateCount();
+  if(options?.skipServer) return;
+  scheduleServerSave(!!options?.immediate);
+};
+
+async function initServerSync(){
+  try {
+    const res = await fetch('/api/state', { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(data && data.state){
+      db = loadDb(data.state);
+      serverRev = Number(data.rev) || 1;
+      serverLoaded = true;
+      syncState = 'synced';
+      ensureLayoutV4();
+      cameraReady = false;
+      app.ptoNavigate(view.page, view.tab);
+      persist({ skipServer: true });
+      updateSyncBadge();
+    } else {
+      serverLoaded = true;
+      ensureLayoutV4();
+      await flushServerSave();
+    }
+  } catch {
+    serverLoaded = false;
+    syncState = 'offline';
+    updateSyncBadge();
+  }
+}
+
+setInterval(async () => {
+  if(!serverLoaded || saveInFlight || saveTimer || gesture || stickyGesture || !modalLayer.hidden) return;
+  if(document.visibilityState !== 'visible') return;
+  const activeTag = document.activeElement?.tagName;
+  if(['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
+  try {
+    const res = await fetch('/api/state?since=' + serverRev, { cache: 'no-store' });
+    if(res.status === 204) return;
+    if(!res.ok) return;
+    const data = await res.json();
+    if(data && data.state && Number(data.rev) > serverRev){
+      const keepInspector = inspector ? { ...inspector } : null;
+      db = loadDb(data.state);
+      serverRev = Number(data.rev);
+      ensureLayoutV4();
+      if(keepInspector && keepInspector.kind !== 'new'){
+        const stillExists = keepInspector.kind === 'edge'
+          ? db.edges.some(e => e.id === keepInspector.id)
+          : !!nodeBy(keepInspector.id);
+        inspector = stillExists ? keepInspector : null;
+      }
+      persist({ skipServer: true });
+      app.ptoNavigate(view.page, view.tab);
+    }
+  } catch {}
+}, 6000);
+
+function toolHintText(){
+  const hints = {
+    work: 'Выбор (V): клик — свойства · перетаскивание — сдвиг · точка на карточке — связь · файл можно перетащить на карточку',
+    pan: 'Рука (H): зажмите и двигайте карту в любом месте · также работает удержание Пробела',
+    'add-node': 'Новый процесс (N): нажмите на свободное место карты, чтобы создать карточку',
+    sticky: 'Стикер (S): нажмите на свободное место карты, чтобы добавить заметку',
+    link: selection.length ? 'Первый процесс выбран — нажмите на второй для создания связи' : 'Связать (L): выберите первую карточку, затем вторую',
+    group: selection.length ? 'Первый процесс выбран — нажмите на второй для объединения' : 'Объединить (G): выберите две карточки для общего этапа',
+    comment: 'Комментарий (C): нажмите на карточку, связь или свободное место карты',
+    attach: 'Прикрепить документ (D): нажмите на нужную карточку, чтобы загрузить файл с компьютера',
+    erase: 'Ластик (X): нажмите на карточку, стикер или связь, чтобы удалить (можно отменить Ctrl+Z)',
+  };
+  return hints[mode] || hints.work;
+}
+
+toolbarRender = function(){
+  if(view.page === 'logic'){
+    toolbar.innerHTML = \`<span class="rv-toolbar-label">Карта</span>\${syncBadgeHtml()}<span class="rv-toolbar-spacer"></span><button type="button" class="rv-tool cursor-interaction" data-rv-action="export">Передать правки</button><button type="button" class="rv-tool cursor-interaction" data-rv-action="import">Восстановить</button><div class="rv-hint \${mode !== 'work' ? 'active' : ''}" role="status">\${toolHintText()}</div>\`;
+    syncDockState();
+    return;
+  }
+  const hints = {
+    work: 'Карточка: правка · Перетаскивание: перемещение · Точка на карточке: новая связь',
+    comment: 'Нажмите на поле, кнопку или свободное место. Клик оставит пометку и не выполнит действие.',
+    link: selection.length ? 'Первый элемент выбран. Нажмите на второй элемент или процесс.' : 'Нажмите на первый, затем на второй элемент. Связь можно задать и на рабочем экране.',
+    group: selection.length ? 'Выбран первый процесс. Выберите второй для общего этапа.' : 'Выберите два процесса, которые нужно объединить в общий этап.',
+  };
+  toolbar.innerHTML = \`<span class="rv-toolbar-label">Редактор</span>\${[['work','Выбор'],['comment','＋ Комментарий'],['link','Связать'],['group','Объединить']].map(([id,t])=>\`<button type="button" class="rv-tool cursor-interaction" data-rv-mode="\${id}" aria-pressed="\${mode===id}">\${t}</button>\`).join('')}<span class="rv-toolbar-spacer"></span>\${syncBadgeHtml()}<button type="button" class="rv-tool cursor-interaction" data-rv-action="undo" \${!undoStack.length?'disabled':''}>↶ Отменить</button><button type="button" class="rv-tool cursor-interaction" data-rv-action="redo" \${!redoStack.length?'disabled':''}>Вернуть</button><button type="button" class="rv-tool cursor-interaction" data-rv-action="export">Передать правки</button><button type="button" class="rv-tool cursor-interaction" data-rv-action="import">Восстановить</button><div class="rv-hint \${mode!=='work'?'active':''}" role="status">\${hints[mode]||hints.work}</div>\`;
+};
+
+function dockHtml(){
+  const toolBtn = (id, iconName, labelText, hotkey) => \`<button type="button" class="rv-dock-btn cursor-interaction" data-dock-tool="\${id}" aria-pressed="\${mode === id}" aria-label="\${labelText} (\${hotkey})" title="\${labelText} (\${hotkey})" data-tooltip="\${labelText} (\${hotkey})" data-tooltip-placement="right"><i data-lucide="\${iconName}" aria-hidden="true"></i><span class="rv-dock-key" aria-hidden="true">\${hotkey}</span></button>\`;
+  const actBtn = (action, iconName, labelText, disabled = false) => \`<button type="button" class="rv-dock-btn cursor-interaction" data-rv-action="\${action}" aria-label="\${labelText}" title="\${labelText}" data-tooltip="\${labelText}" data-tooltip-placement="right" \${disabled ? 'aria-disabled="true"' : ''}><i data-lucide="\${iconName}" aria-hidden="true"></i></button>\`;
+  return \`<div class="rv-dock" role="toolbar" aria-orientation="vertical" aria-label="Инструменты карты процесса" aria-controls="rv-map" focusgroup="toolbar wrap block">
+    <div class="rv-dock-group" role="group" aria-label="Навигация">
+      \${toolBtn('work', 'mouse-pointer-2', 'Выбор и перемещение', 'V')}
+      \${toolBtn('pan', 'hand', 'Рука — двигать карту', 'H')}
+    </div>
+    <span class="rv-dock-sep" role="separator" aria-orientation="horizontal"></span>
+    <div class="rv-dock-group" role="group" aria-label="Создание и структура">
+      \${toolBtn('add-node', 'square-plus', 'Новый процесс — клик по карте', 'N')}
+      \${toolBtn('sticky', 'sticky-note', 'Стикер-заметка', 'S')}
+      \${toolBtn('link', 'arrow-up-right', 'Связать процессы', 'L')}
+      \${toolBtn('group', 'layers', 'Объединить в общий этап', 'G')}
+    </div>
+    <span class="rv-dock-sep" role="separator" aria-orientation="horizontal"></span>
+    <div class="rv-dock-group" role="group" aria-label="Пометки, документы и удаление">
+      \${toolBtn('comment', 'message-square-plus', 'Комментарий', 'C')}
+      \${toolBtn('attach', 'paperclip', 'Прикрепить документ к карточке', 'D')}
+      \${toolBtn('erase', 'eraser', 'Ластик — удалить элемент', 'X')}
+    </div>
+    <span class="rv-dock-sep" role="separator" aria-orientation="horizontal"></span>
+    <div class="rv-dock-group" role="group" aria-label="История и выравнивание">
+      \${actBtn('undo', 'undo-2', 'Отменить (Ctrl+Z)', !undoStack.length)}
+      \${actBtn('redo', 'redo-2', 'Вернуть (Ctrl+Shift+Z)', !redoStack.length)}
+      \${actBtn('auto-layout', 'layout-grid', 'Выровнять схему')}
+    </div>
+  </div>\`;
+}
+
+function syncDockState(){
+  const canvas = studio();
+  if(canvas) canvas.dataset.tool = mode;
+  app.querySelectorAll('.rv-dock-btn[data-dock-tool]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.dockTool === mode));
+  });
+  const undoB = app.querySelector('.rv-dock-btn[data-rv-action="undo"]');
+  if(undoB){
+    if(undoStack.length) undoB.removeAttribute('aria-disabled');
+    else undoB.setAttribute('aria-disabled', 'true');
+  }
+  const redoB = app.querySelector('.rv-dock-btn[data-rv-action="redo"]');
+  if(redoB){
+    if(redoStack.length) redoB.removeAttribute('aria-disabled');
+    else redoB.setAttribute('aria-disabled', 'true');
+  }
+}
+
+function initDockRovingTabindex(){
+  if('focusGroup' in HTMLElement.prototype) return;
+  const bar = app.querySelector('.rv-dock');
+  if(!bar || bar.dataset.rovingReady) return;
+  bar.dataset.rovingReady = '1';
+  const items = [...bar.querySelectorAll('button')];
+  items.forEach((b, i) => { b.tabIndex = i === 0 ? 0 : -1; });
+  bar.addEventListener('focusin', ({ target }) => {
+    if(items.includes(target)) items.forEach(b => { b.tabIndex = b === target ? 0 : -1; });
+  });
+  bar.addEventListener('keydown', e => {
+    const idx = items.indexOf(document.activeElement);
+    if(idx === -1) return;
+    let next = null;
+    if(e.key === 'ArrowDown') next = (idx + 1) % items.length;
+    else if(e.key === 'ArrowUp') next = (idx - 1 + items.length) % items.length;
+    else if(e.key === 'Home') next = 0;
+    else if(e.key === 'End') next = items.length - 1;
+    if(next === null) return;
+    e.preventDefault();
+    items[next].focus();
+  });
+}
+
+function docBadgeHtml(n){
+  const list = Array.isArray(n.docs) ? n.docs : [];
+  if(!list.length) return '';
+  const names = list.map(d => d.name).join(', ');
+  const labelText = \`Документы (\${list.length}): \${names}\`;
+  return \`<button type="button" class="rv-card-doc-badge cursor-interaction" data-rv-open-docs="\${n.id}" aria-label="\${esc(labelText)}" title="\${esc(labelText)}" data-tooltip="\${esc(labelText)}"><i data-lucide="file-text" aria-hidden="true"></i><span>\${list.length}</span></button>\`;
+}
+
+function stickyHtml(s){
+  const swatches = [['yellow','Жёлтый'],['blue','Синий'],['green','Зелёный'],['pink','Розовый']];
+  return \`<aside class="rv-sticky" data-rv-sticky="\${s.id}" data-color="\${s.color || 'yellow'}" style="left:\${s.x}px;top:\${s.y}px" aria-label="Стикер-заметка">
+    <div class="rv-sticky-head" data-rv-sticky-drag="\${s.id}">
+      <div class="rv-sticky-colors">\${swatches.map(([c,t]) => \`<button type="button" class="rv-sticky-swatch" data-swatch="\${c}" data-rv-sticky-color="\${s.id}" aria-pressed="\${(s.color || 'yellow') === c}" aria-label="\${t} стикер" title="\${t}"></button>\`).join('')}</div>
+      <button type="button" class="rv-sticky-del" data-rv-sticky-del="\${s.id}" aria-label="Удалить стикер" title="Удалить стикер">×</button>
+    </div>
+    <textarea class="rv-sticky-text" data-rv-sticky-text="\${s.id}" maxlength="1500" placeholder="Быстрая заметка…">\${esc(s.text || '')}</textarea>
+  </aside>\`;
+}
+
+mapView = function(){
+  ensureLayoutV4();
+  const selected = selection.map(x => x.id);
+  return \`<div class="rv-map-header"><div><div class="pto-eyebrow">РАБОЧАЯ КАРТА КОМПАНИИ</div><h1>Карта процесса</h1><p>Выберите инструмент на панели слева, двигайте карточки и прикрепляйте документы прямо к этапам.</p></div>\${btn('＋ Добавить процесс','new-node','primary')}</div>
+  <div class="rv-studio">
+    <div id="rv-map" class="rv-canvas" data-tool="\${mode}" aria-label="Редактор карты процесса">
+      \${dockHtml()}
+      <svg class="rv-map-links" role="img" aria-label="Направленные связи процессов"></svg>
+      <div class="rv-world">
+        \${visibleNodes().map(n => {
+          const pos = selected.indexOf(n.id);
+          const count = db.comments.filter(c => c.anchor.nodeId === n.id).length;
+          return \`<article class="rv-map-node \${n.members ? 'rv-group' : ''} \${pos >= 0 || inspector?.id === n.id ? 'rv-selected' : ''}" data-rv-node="\${n.id}" style="left:\${n.x}px;top:\${n.y}px" aria-label="\${esc(n.title)}">
+            <div class="rv-card-top">
+              <span class="rv-state" data-truth="\${n.truth}">\${truths[n.truth]}</span>
+              <div class="rv-card-top-right">\${docBadgeHtml(n)}<span class="rv-grip" aria-hidden="true">⋮⋮</span></div>
+            </div>
+            <button type="button" class="rv-card-body cursor-interaction" data-rv-open="\${n.id}" aria-label="Редактировать: \${esc(n.title)}">
+              <strong>\${esc(n.title)}</strong>
+              <small>\${esc(n.description || n.sub || 'Добавьте описание процесса')}</small>
+            </button>
+            \${n.members ? \`<div class="rv-node-members">\${n.members.map(id => \`<span>\${esc(label(id))}</span>\`).join('')}</div>\` : ''}
+            <div class="rv-card-bottom">
+              <span>\${esc(n.owner || 'Ответственный не указан')}</span>
+              <button type="button" class="rv-card-comment cursor-interaction" data-rv-action="comment-node" data-id="\${n.id}" aria-label="Комментарий: \${esc(n.title)}">\${count ? 'Пометки ' + count : 'Пометка'}</button>
+            </div>
+            \${['left','right','top','bottom'].map(side => \`<button type="button" class="rv-port cursor-interaction" data-rv-port="\${n.id}" data-side="\${side}" aria-label="Начать связь: \${esc(n.title)}, \${{left:'слева',right:'справа',top:'сверху',bottom:'снизу'}[side]}"></button>\`).join('')}
+            \${pos >= 0 ? \`<span class="rv-pick-order">\${pos + 1}</span>\` : ''}
+          </article>\`;
+        }).join('')}
+        \${(db.notes || []).map(stickyHtml).join('')}
+      </div>
+      <div class="rv-edge-labels"></div>
+      <div class="rv-edge-handles"></div>
+      <div class="rv-canvas-controls">\${btn('−','zoom-out','','aria-label="Уменьшить карту"')}<output id="rv-zoom-value">\${Math.round(camera.z * 100)}%</output>\${btn('+','zoom-in','','aria-label="Увеличить карту"')}\${btn('Вся карта','fit-map')}\${btn('100%','actual-size')}</div>
+    </div>
+    <aside class="rv-inspector" \${inspector ? '' : 'hidden'} aria-label="Свойства выбранного элемента">\${inspector ? inspectorContent() : ''}</aside>
+    <div class="rv-map-foot">
+      <div class="rv-status-legend">\${Object.entries(truths).map(([v,t]) => \`<span class="rv-state" data-truth="\${v}">\${t}</span>\`).join('')}</div>
+      <span>Панель слева: инструменты (V, H, N, S, L, G, C, D, X) · Колесо: масштаб</span>
+    </div>
+  </div>
+  <div class="rv-local-note">Карта, стикеры, комментарии и прикреплённые документы синхронизируются с сервером prana-org.pro и видны всем участникам.</div>\`;
+};
+app.ptoRenderLogic = mapView;
+
+function docsInspectorHtml(n){
+  const list = Array.isArray(n.docs) ? n.docs : [];
+  const isBusy = uploadingNodeId === n.id;
+  return \`<div class="rv-docs-section" id="rv-inspector-docs">
+    <div class="rv-docs-head">
+      <strong>Документы карточки (\${list.length})</strong>
+      \${btn(isBusy ? 'Загрузка…' : '＋ Загрузить', 'upload-doc-trigger', '', \`data-id="\${n.id}" \${isBusy ? 'disabled' : ''}\`)}
+    </div>
+    <button type="button" class="rv-doc-dropzone" data-rv-doc-drop="\${n.id}">
+      <strong>\${isBusy ? 'Загружаем файл на сервер…' : 'Перетащите файл сюда или нажмите'}</strong>
+      <span>PDF, Excel, Word, изображения · до 20 МБ</span>
+    </button>
+    \${list.length ? \`<div class="rv-doc-list">\${list.map(d => \`<div class="rv-doc-item">
+      <span class="rv-doc-ext">\${esc(fileExt(d.name))}</span>
+      <div class="rv-doc-info">
+        <a class="rv-doc-name" href="\${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="\${esc(d.name)}">\${esc(d.name)}</a>
+        <span class="rv-doc-meta">\${esc(fmtBytes(d.size))}</span>
+      </div>
+      <div class="rv-doc-actions">
+        <a class="rv-doc-icon-btn" href="\${esc(d.url)}?download=1" download="\${esc(d.name)}" aria-label="Скачать \${esc(d.name)}" title="Скачать"><i data-lucide="download" aria-hidden="true"></i></a>
+        <button type="button" class="rv-doc-icon-btn rv-delete" data-rv-action="delete-doc" data-node-id="\${n.id}" data-doc-id="\${d.id}" aria-label="Удалить \${esc(d.name)}" title="Удалить"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+      </div>
+    </div>\`).join('')}</div>\` : ''}
+  </div>\`;
+}
+
+const _origInspectorContent = inspectorContent;
+inspectorContent = function(){
+  if(!inspector) return '';
+  if(inspector.kind === 'edge') return _origInspectorContent();
+  const n = inspector.kind === 'new' ? inspector.draft : nodeBy(inspector.id);
+  if(!n) return '';
+  if(!Array.isArray(n.docs)) n.docs = [];
+  return \`<header><h2>\${inspector.kind === 'new' ? 'Новый процесс' : n.members ? 'Общий этап' : 'Карточка процесса'}</h2>\${btn('×','close-inspector','','aria-label="Закрыть свойства"')}</header>
+    \${editorInput('Название','rv-edit-title',n.title)}
+    \${editorInput('Что происходит','rv-edit-description',n.description || n.sub, true)}
+    \${editorInput('Входные данные','rv-edit-input',n.input, true)}
+    \${editorInput('Результат','rv-edit-output',n.output, true)}
+    \${editorInput('Ответственный','rv-edit-owner',n.owner)}
+    <label class="rv-field">Что известно о процессе<select id="rv-edit-truth">\${Object.entries(truths).map(([v,t])=>\`<option value="\${v}" \${v===(n.truth||'proposal')?'selected':''}>\${t}</option>\`).join('')}</select></label>
+    \${n.members ? \`<div class="rv-members">\${n.members.map(id=>\`<span>\${esc(label(id))}</span>\`).join('')}</div><label class="rv-group-rule"><input type="checkbox" id="rv-edit-wait" \${n.waitAll?'checked':''}>Все процессы внутри должны завершиться перед продолжением</label>\` : ''}
+    \${docsInspectorHtml(n)}
+    <div class="rv-inspector-actions">\${btn('Сохранить карточку','save-node','primary')}\${inspector.kind !== 'new' ? btn('Пометка','comment-node','','data-id="'+n.id+'"') : ''}</div>
+    \${inspector.kind !== 'new' ? \`<div class="rv-inspector-actions">\${n.members ? btn('Разъединить','ungroup','','data-id="'+n.id+'"') : btn('Удалить процесс','ask-delete-node','rv-delete','data-id="'+n.id+'"')}\${n.tab ? btn('Рабочий экран','open-screen','','data-id="'+n.id+'"') : ''}</div><details class="rv-compact"><summary>Переместить кнопками</summary><div class="rv-arrow-keys">\${[['up','Вверх'],['left','Влево'],['right','Вправо'],['down','Вниз']].map(([d,t])=>btn(t,'nudge','','data-dir="'+d+'" data-id="'+n.id+'"')).join('')}</div></details>\` : ''}
+    <div class="rv-detail-error" role="alert"></div>\`;
+};
+
+const _origRenderInspector = renderInspector;
+renderInspector = function(){
+  _origRenderInspector();
+  refreshIcons();
+};
+
+const _origChangeMode = changeMode;
+changeMode = function(next){
+  _origChangeMode(next);
+  syncDockState();
+};
+
+function preserveOpenInspectorInputs(nodeId){
+  if(!inspector || (inspector.id !== nodeId && inspector.draft?.id !== nodeId)) return;
+  const target = inspector.kind === 'new' ? inspector.draft : nodeBy(nodeId);
+  if(!target) return;
+  const titleEl = app.querySelector('#rv-edit-title');
+  if(titleEl) target.title = titleEl.value;
+  const descEl = app.querySelector('#rv-edit-description');
+  if(descEl) target.description = descEl.value;
+  const inEl = app.querySelector('#rv-edit-input');
+  if(inEl) target.input = inEl.value;
+  const outEl = app.querySelector('#rv-edit-output');
+  if(outEl) target.output = outEl.value;
+  const ownEl = app.querySelector('#rv-edit-owner');
+  if(ownEl) target.owner = ownEl.value;
+  const truthEl = app.querySelector('#rv-edit-truth');
+  if(truthEl) target.truth = truthEl.value;
+}
+
+async function uploadDocsToNode(nodeId, files){
+  const list = [...(files || [])];
+  if(!list.length) return;
+  const target = (inspector?.kind === 'new' && inspector.draft.id === nodeId) ? inspector.draft : nodeBy(nodeId);
+  if(!target) return;
+  preserveOpenInspectorInputs(nodeId);
+  if(!Array.isArray(target.docs)) target.docs = [];
+  uploadingNodeId = nodeId;
+  if(inspector?.id === nodeId || inspector?.draft?.id === nodeId) renderInspector();
+  report(list.length > 1 ? \`Загружаю файлы (\${list.length})…\` : \`Загружаю «\${list[0].name}»…\`);
+  const added = [];
+  let failed = 0;
+  for(const f of list){
+    if(f.size > 20 * 1024 * 1024){
+      failed++;
+      report(\`Файл «\${f.name}» превышает лимит 20 МБ.\`);
+      continue;
+    }
+    try {
+      const res = await fetch('/api/files', {
+        method: 'POST',
+        headers: {
+          'Content-Type': f.type || 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(f.name),
+          'X-Node-Id': nodeId,
+        },
+        body: f,
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if(data?.doc) added.push(data.doc);
+    } catch {
+      failed++;
+    }
+  }
+  uploadingNodeId = null;
+  if(added.length){
+    if(inspector?.kind !== 'new') history();
+    target.docs.push(...added);
+    if(inspector?.kind !== 'new'){
+      inspector = { kind: 'node', id: nodeId };
+      mode = 'work';
+      repaint();
+      persist({ immediate: true });
+      requestAnimationFrame(() => app.querySelector('#rv-inspector-docs')?.scrollIntoView({ block: 'nearest' }));
+    } else {
+      renderInspector();
+    }
+    report(failed ? \`Загружено: \${added.length}, ошибок: \${failed}.\` : added.length > 1 ? \`Прикреплено документов: \${added.length}.\` : \`Документ «\${added[0].name}» прикреплён к карточке.\`);
+  } else {
+    if(inspector?.id === nodeId || inspector?.draft?.id === nodeId) renderInspector();
+    if(failed) report('Не удалось загрузить файл. Проверьте размер (до 20 МБ) и соединение.');
+  }
+}
+
+async function deleteDocFromNode(nodeId, docId){
+  const target = (inspector?.kind === 'new' && inspector.draft.id === nodeId) ? inspector.draft : nodeBy(nodeId);
+  if(!target || !Array.isArray(target.docs)) return;
+  preserveOpenInspectorInputs(nodeId);
+  const doc = target.docs.find(d => d.id === docId);
+  if(!doc) return;
+  if(inspector?.kind !== 'new') history();
+  target.docs = target.docs.filter(d => d.id !== docId);
+  fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
+  if(inspector?.kind !== 'new'){
+    repaint();
+    persist({ immediate: true });
+  } else {
+    renderInspector();
+  }
+  report(\`Документ «\${doc.name}» удалён из карточки.\`);
+}
+
+function createNodeAt(wx, wy){
+  ensureLayoutV4();
+  inspector = {
+    kind: 'new',
+    draft: {
+      id: uid('process'),
+      title: '',
+      description: '',
+      input: '',
+      output: '',
+      owner: '',
+      truth: 'proposal',
+      docs: [],
+      x: Math.round(wx - 109),
+      y: Math.round(wy - 82),
+    },
+  };
+  mode = 'work';
+  selection = [];
+  renderInspector();
+  toolbarRender();
+  app.querySelector('#rv-edit-title')?.focus();
+}
+
+function createStickyAt(wx, wy){
+  ensureLayoutV4();
+  history();
+  const s = {
+    id: uid('note'),
+    text: '',
+    color: 'yellow',
+    x: Math.round(wx - 103),
+    y: Math.round(wy - 66),
+    created: new Date().toLocaleString('ru-RU'),
+  };
+  db.notes.push(s);
+  mode = 'work';
+  repaint();
+  requestAnimationFrame(() => {
+    const ta = app.querySelector(\`[data-rv-sticky-text="\${s.id}"]\`);
+    ta?.focus();
+  });
+  report('Стикер добавлен на карту.');
+}
+
+function autoLayoutMap(){
+  ensureLayoutV4();
+  const levels = getLevels();
+  if(!levels.length) return;
+  history();
+  const colGap = 320, rowGap = 232;
+  levels.forEach((colNodes, col) => {
+    const startY = 48;
+    colNodes.forEach((n, row) => {
+      const targetX = 92 + col * colGap;
+      const targetY = startY + row * rowGap;
+      const dx = targetX - (n.x || 0);
+      const dy = targetY - (n.y || 0);
+      for(const child of descendantIds(n.id)){
+        const cn = nodeBy(child);
+        if(cn){ cn.x = (cn.x || 0) + dx; cn.y = (cn.y || 0) + dy; }
+      }
+    });
+  });
+  repaint();
+  fitMap();
+  report('Схема выровнена по этапам. Действие можно отменить (Ctrl+Z).');
+}
+
+function eraseElementAt(target){
+  const sticky = target.closest('[data-rv-sticky]');
+  if(sticky){
+    const id = sticky.dataset.rvSticky;
+    history();
+    db.notes = (db.notes || []).filter(s => s.id !== id);
+    repaint();
+    report('Стикер удалён. Можно отменить (Ctrl+Z).');
+    return true;
+  }
+  const edge = target.closest('[data-rv-edge]');
+  if(edge){
+    const id = edge.dataset.rvEdge;
+    history();
+    db.edges = db.edges.filter(e => e.id !== id);
+    if(inspector?.id === id) inspector = null;
+    repaint();
+    report('Связь удалена. Можно отменить (Ctrl+Z).');
+    return true;
+  }
+  const nodeEl = target.closest('[data-rv-node]');
+  if(nodeEl){
+    const id = nodeEl.dataset.rvNode;
+    const n = nodeBy(id);
+    if(!n) return false;
+    history();
+    if(n.members){
+      db.groups = db.groups.filter(g => g.id !== id);
+      db.edges = db.edges.filter(e => e.from !== id && e.to !== id);
+      report(\`Общий этап «\${n.title}» расформирован. Можно отменить (Ctrl+Z).\`);
+    } else {
+      db.nodes = db.nodes.filter(x => x.id !== id);
+      db.edges = db.edges.filter(e => e.from !== id && e.to !== id);
+      report(\`Процесс «\${n.title}» удалён. Можно отменить (Ctrl+Z).\`);
+    }
+    if(inspector?.id === id) inspector = null;
+    repaint();
+    return true;
+  }
+  return false;
+}
+
+docFileInput.addEventListener('change', () => {
+  const targetId = attachTargetNodeId;
+  attachTargetNodeId = null;
+  const files = [...(docFileInput.files || [])];
+  docFileInput.value = '';
+  if(targetId && files.length) uploadDocsToNode(targetId, files);
+});
+
+// Canvas click actions for add-node, sticky, attach, erase + dock + sticky buttons
+app.addEventListener('click', e => {
+  const dockBtn = e.target.closest('[data-dock-tool]');
+  if(dockBtn){
+    const next = dockBtn.dataset.dockTool;
+    changeMode(mode === next && next !== 'work' ? 'work' : next);
+    return;
+  }
+  const disabledBtn = e.target.closest('.rv-dock-btn[aria-disabled="true"]');
+  if(disabledBtn){
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+
+  const openDocsBtn = e.target.closest('[data-rv-open-docs]');
+  if(openDocsBtn && mode !== 'erase'){
+    e.preventDefault();
+    e.stopPropagation();
+    const id = openDocsBtn.dataset.rvOpenDocs;
+    nodeDetails(id);
+    requestAnimationFrame(() => app.querySelector('#rv-inspector-docs')?.scrollIntoView({ block: 'nearest' }));
+    return;
+  }
+
+  const stickyColor = e.target.closest('[data-rv-sticky-color]');
+  if(stickyColor){
+    const s = (db.notes || []).find(x => x.id === stickyColor.dataset.rvStickyColor);
+    if(s){
+      history();
+      s.color = stickyColor.dataset.swatch;
+      repaint();
+    }
+    return;
+  }
+
+  const stickyDel = e.target.closest('[data-rv-sticky-del]');
+  if(stickyDel){
+    history();
+    db.notes = (db.notes || []).filter(x => x.id !== stickyDel.dataset.rvStickyDel);
+    repaint();
+    report('Стикер удалён. Можно отменить (Ctrl+Z).');
+    return;
+  }
+
+  const dropzone = e.target.closest('[data-rv-doc-drop]');
+  if(dropzone){
+    attachTargetNodeId = dropzone.dataset.rvDocDrop;
+    docFileInput.click();
+    return;
+  }
+
+  const actBtn = e.target.closest('[data-rv-action]');
+  if(actBtn){
+    const a = actBtn.dataset.rvAction;
+    if(a === 'upload-doc-trigger'){
+      attachTargetNodeId = actBtn.dataset.id;
+      docFileInput.click();
+      return;
+    }
+    if(a === 'delete-doc'){
+      deleteDocFromNode(actBtn.dataset.nodeId, actBtn.dataset.docId);
+      return;
+    }
+    if(a === 'auto-layout'){
+      autoLayoutMap();
+      return;
+    }
+  }
+
+  // Tool modes acting directly on the map canvas
+  if(view.page === 'logic' && modalLayer.hidden && e.target.closest('#rv-map') && !e.target.closest('.rv-dock,.rv-canvas-controls')){
+    if(mode === 'attach'){
+      const nodeEl = e.target.closest('[data-rv-node]');
+      if(nodeEl){
+        e.preventDefault();
+        e.stopPropagation();
+        attachTargetNodeId = nodeEl.dataset.rvNode;
+        docFileInput.click();
+      } else {
+        report('Нажмите на карточку процесса, чтобы прикрепить к ней документ.');
+      }
+      return;
+    }
+    if(mode === 'erase'){
+      if(eraseElementAt(e.target)){
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if(mode === 'add-node' && !e.target.closest('[data-rv-node],[data-rv-sticky],[data-rv-edge]')){
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = clientPoint(e.clientX, e.clientY);
+      createNodeAt(pt.x, pt.y);
+      return;
+    }
+    if(mode === 'sticky' && !e.target.closest('[data-rv-node],[data-rv-sticky],[data-rv-edge]')){
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = clientPoint(e.clientX, e.clientY);
+      createStickyAt(pt.x, pt.y);
+      return;
+    }
+  }
+}, true);
+
+// Sticky note drag & text edit
+app.addEventListener('pointerdown', e => {
+  if(!e.isPrimary || e.button !== 0 || view.page !== 'logic' || !modalLayer.hidden) return;
+  if(mode === 'pan' || mode === 'erase') return;
+  const dragHead = e.target.closest('[data-rv-sticky-drag]');
+  if(!dragHead || e.target.closest('button')) return;
+  const id = dragHead.dataset.rvStickyDrag;
+  const s = (db.notes || []).find(x => x.id === id);
+  if(!s) return;
+  e.preventDefault();
+  stickyGesture = { id, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, before: copy(db) };
+  app.setPointerCapture(e.pointerId);
+});
+
+app.addEventListener('pointermove', e => {
+  if(!stickyGesture) return;
+  const dx = (e.clientX - stickyGesture.lastX) / camera.z;
+  const dy = (e.clientY - stickyGesture.lastY) / camera.z;
+  if(Math.hypot(e.clientX - stickyGesture.startX, e.clientY - stickyGesture.startY) > 3) stickyGesture.moved = true;
+  if(!stickyGesture.moved) return;
+  const s = (db.notes || []).find(x => x.id === stickyGesture.id);
+  if(s){
+    s.x += dx;
+    s.y += dy;
+    const el = app.querySelector(\`[data-rv-sticky="\${s.id}"]\`);
+    if(el){ el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; }
+  }
+  stickyGesture.lastX = e.clientX;
+  stickyGesture.lastY = e.clientY;
+});
+
+app.addEventListener('pointerup', e => {
+  if(!stickyGesture) return;
+  const g = stickyGesture;
+  stickyGesture = null;
+  if(app.hasPointerCapture(e.pointerId)) app.releasePointerCapture(e.pointerId);
+  if(g.moved){
+    pushSnapshot(g.before);
+    persist();
+  }
+});
+
+app.addEventListener('input', e => {
+  const ta = e.target.closest('[data-rv-sticky-text]');
+  if(!ta) return;
+  const s = (db.notes || []).find(x => x.id === ta.dataset.rvStickyText);
+  if(s){
+    s.text = ta.value;
+    persist();
+  }
+});
+
+// Drag-and-drop OS files onto process cards or inspector dropzone
+app.addEventListener('dragover', e => {
+  const target = e.target.closest('[data-rv-doc-drop],[data-rv-node]');
+  if(!target || !e.dataTransfer?.types?.includes('Files')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  app.querySelectorAll('.rv-drop-active').forEach(el => { if(el !== target) el.classList.remove('rv-drop-active'); });
+  target.classList.add('rv-drop-active');
+});
+
+app.addEventListener('dragleave', e => {
+  const target = e.target.closest('[data-rv-doc-drop],[data-rv-node]');
+  if(target && !target.contains(e.relatedTarget)) target.classList.remove('rv-drop-active');
+});
+
+app.addEventListener('drop', e => {
+  const target = e.target.closest('[data-rv-doc-drop],[data-rv-node]');
+  app.querySelectorAll('.rv-drop-active').forEach(el => el.classList.remove('rv-drop-active'));
+  if(!target || !e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  const nodeId = target.dataset.rvDocDrop || target.dataset.rvNode;
+  if(nodeId) uploadDocsToNode(nodeId, e.dataTransfer.files);
+});
+
+// Keyboard shortcuts for Photoshop tool rail + Spacebar pan
+document.addEventListener('keydown', e => {
+  if(view.page !== 'logic' || !modalLayer.hidden) return;
+  if(['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.code === 'Space' && !e.repeat){
+    e.preventDefault();
+    if(mode !== 'pan'){
+      spacePanPrevMode = mode;
+      changeMode('pan');
+    }
+    return;
+  }
+  const mapKey = {
+    KeyV: 'work',
+    KeyH: 'pan',
+    KeyN: 'add-node',
+    KeyS: 'sticky',
+    KeyL: 'link',
+    KeyG: 'group',
+    KeyC: 'comment',
+    KeyD: 'attach',
+    KeyX: 'erase',
+  }[e.code];
+  if(mapKey){
+    e.preventDefault();
+    changeMode(mapKey);
+  }
+});
+
+document.addEventListener('keyup', e => {
+  if(e.code === 'Space' && spacePanPrevMode !== null){
+    const back = spacePanPrevMode;
+    spacePanPrevMode = null;
+    changeMode(back);
+  }
+});
+
+// Enhance feedbackText with attached docs & sticky notes
+const _origFeedbackText = feedbackText;
+feedbackText = function(){
+  const lines = [_origFeedbackText()];
+  const withDocs = [...db.nodes, ...db.groups].filter(n => Array.isArray(n.docs) && n.docs.length);
+  if(withDocs.length){
+    lines.push('', 'ПРИКРЕПЛЁННЫЕ ДОКУМЕНТЫ');
+    for(const n of withDocs){
+      lines.push(n.title + ': ' + n.docs.map(d => d.name + ' (' + location.origin + d.url + ')').join(', '));
+    }
+  }
+  if(Array.isArray(db.notes) && db.notes.length){
+    lines.push('', 'СТИКЕРЫ НА КАРТЕ');
+    for(const s of db.notes){
+      if(s.text?.trim()) lines.push('• ' + s.text.trim());
+    }
+  }
+  return lines.join('\\n');
+};
+
+// === v0.4.1 Improved Arrow & Port-Snapping Mechanics ===
+const _portNormals = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+const _portOpposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+const _edgeLastSides = new Map();
+
+function portCenterScreen(rect, cr, side){
+  return {
+    x: (side === 'left' ? rect.left : side === 'right' ? rect.right : rect.left + rect.width / 2) - cr.left,
+    y: (side === 'top' ? rect.top : side === 'bottom' ? rect.bottom : rect.top + rect.height / 2) - cr.top,
+  };
+}
+
+function isSideClear(rect, cr, side, otherPt, pad){
+  if(side === 'right') return otherPt.x >= rect.right - cr.left + pad;
+  if(side === 'left') return otherPt.x <= rect.left - cr.left - pad;
+  if(side === 'bottom') return otherPt.y >= rect.bottom - cr.top + pad;
+  return otherPt.y <= rect.top - cr.top - pad;
+}
+
+function pickBestPortPair(e, ra, rb, cr){
+  const z = camera.z || 1;
+  const sides = ['right', 'left', 'bottom', 'top'];
+  const clearPad = 6 * z;
+  const prev = _edgeLastSides.get(e.id);
+
+  // Honor explicit user-pinned or dragged ports
+  if(e.fromPort && e.toPort){
+    const pA = portCenterScreen(ra, cr, e.fromPort);
+    const pB = portCenterScreen(rb, cr, e.toPort);
+    if(e.pinPorts){
+      const vx = pB.x - pA.x, vy = pB.y - pA.y, dist = Math.hypot(vx, vy) || 1;
+      const nA = _portNormals[e.fromPort], nB = _portNormals[e.toPort];
+      const dotA = (vx * nA[0] + vy * nA[1]) / dist;
+      const dotB = ((-vx) * nB[0] + (-vy) * nB[1]) / dist;
+      if(dotA > -0.35 && dotB > -0.35) return { fromSide: e.fromPort, toSide: e.toPort };
+    } else if(isSideClear(ra, cr, e.fromPort, pB, clearPad) && isSideClear(rb, cr, e.toPort, pA, clearPad)){
+      return { fromSide: e.fromPort, toSide: e.toPort };
+    }
+  }
+
+  let best = null;
+  for(const sA of sides){
+    const pA = portCenterScreen(ra, cr, sA);
+    for(const sB of sides){
+      const pB = portCenterScreen(rb, cr, sB);
+      const vx = pB.x - pA.x;
+      const vy = pB.y - pA.y;
+      const dist = Math.hypot(vx, vy);
+      if(dist < 1) continue;
+
+      const clearA = isSideClear(ra, cr, sA, pB, clearPad);
+      const clearB = isSideClear(rb, cr, sB, pA, clearPad);
+      const nA = _portNormals[sA], nB = _portNormals[sB];
+      const dotA = (vx * nA[0] + vy * nA[1]) / dist;
+      const dotB = ((-vx) * nB[0] + (-vy) * nB[1]) / dist;
+
+      let penalty = 0;
+      if(!clearA) penalty += 600 * z;
+      if(!clearB) penalty += 600 * z;
+      if(dotA < 0.08) penalty += 260 * z * (0.15 - dotA);
+      if(dotB < 0.08) penalty += 260 * z * (0.15 - dotB);
+
+      // Slight preference for opposite straight-through pairs when cards are mostly aligned
+      const isOpp = _portOpposite[sA] === sB;
+      const alignBonus = isOpp ? -22 * z * Math.max(0, Math.min(dotA, dotB)) : 0;
+      // Hysteresis bonus to prevent flickering when dragging across diagonal thresholds
+      const hystBonus = prev && prev.fromSide === sA && prev.toSide === sB ? -18 * z : 0;
+
+      const score = dist + penalty + alignBonus + hystBonus;
+      if(!best || score < best.score){
+        best = { fromSide: sA, toSide: sB, score };
+      }
+    }
+  }
+  const picked = best ? { fromSide: best.fromSide, toSide: best.toSide } : { fromSide: 'right', toSide: 'left' };
+  _edgeLastSides.set(e.id, picked);
+  return picked;
+}
+
+edgePoints = function(e){
+  const c = studio();
+  const a = c?.querySelector('[data-rv-node="' + e.from + '"]');
+  const b = c?.querySelector('[data-rv-node="' + e.to + '"]');
+  if(!a || !b) return null;
+  const cr = c.getBoundingClientRect();
+  const ra = a.getBoundingClientRect();
+  const rb = b.getBoundingClientRect();
+  const z = camera.z || 1;
+  const { fromSide, toSide } = pickBestPortPair(e, ra, rb, cr);
+
+  // Start at source port center (port circle renders above SVG -> seamless emergence, zero gap)
+  const aPoint = portCenterScreen(ra, cr, fromSide);
+  // End right on the outer rim of the target port circle (radius 8px scaled by zoom + 1.5px stroke clearance)
+  const bCenter = portCenterScreen(rb, cr, toSide);
+  const rimOffset = 8 * z + 1.5;
+  const nB = _portNormals[toSide];
+  const bPoint = {
+    x: bCenter.x + nB[0] * rimOffset,
+    y: bCenter.y + nB[1] * rimOffset,
+  };
+  return { a: aPoint, b: bPoint, fromSide, toSide };
+};
+
+curve = function(a, b, fromSide, toSide){
+  const z = camera.z || 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const va = _portNormals[fromSide] || _portNormals.right;
+  const vb = _portNormals[toSide] || _portNormals.left;
+
+  const isHorizA = fromSide === 'left' || fromSide === 'right';
+  const isHorizB = toSide === 'left' || toSide === 'right';
+
+  let hA, hB;
+  if(isHorizA === isHorizB){
+    // Opposite or parallel sides: scale handle smoothly with actual distance so close cards never kink
+    const base = Math.min(150 * z, Math.max(14 * z, dist * 0.42));
+    hA = base;
+    hB = base;
+  } else {
+    // Orthogonal corner curve (e.g. right -> bottom): axis-proportional smooth arc
+    hA = Math.min(140 * z, Math.max(18 * z, (isHorizA ? Math.abs(dx) : Math.abs(dy)) * 0.62));
+    hB = Math.min(140 * z, Math.max(18 * z, (isHorizB ? Math.abs(dx) : Math.abs(dy)) * 0.62));
+  }
+  return \`M \${a.x.toFixed(1)} \${a.y.toFixed(1)} C \${(a.x + va[0] * hA).toFixed(1)} \${(a.y + va[1] * hA).toFixed(1)},\${(b.x + vb[0] * hB).toFixed(1)} \${(b.y + vb[1] * hB).toFixed(1)},\${b.x.toFixed(1)} \${b.y.toFixed(1)}\`;
+};
+
+let relinkGesture = null;
+
+function findSnapPort(clientX, clientY, forbiddenNodeId = null){
+  const canvas = studio();
+  if(!canvas) return null;
+  const cr = canvas.getBoundingClientRect();
+  const px = clientX - cr.left;
+  const py = clientY - cr.top;
+
+  // 1. Direct hit on a port button
+  const directPort = document.elementFromPoint(clientX, clientY)?.closest('[data-rv-port]');
+  if(directPort && directPort.dataset.rvPort !== forbiddenNodeId){
+    const nodeEl = canvas.querySelector('[data-rv-node="' + directPort.dataset.rvPort + '"]');
+    if(nodeEl){
+      return {
+        nodeId: directPort.dataset.rvPort,
+        side: directPort.dataset.side,
+        pt: portCenterScreen(nodeEl.getBoundingClientRect(), cr, directPort.dataset.side),
+        nodeEl,
+      };
+    }
+  }
+
+  // 2. Magnetic snap to nearest port within 32px across all cards
+  let best = null;
+  const maxSnapDist = 32;
+  for(const nodeEl of canvas.querySelectorAll('[data-rv-node]')){
+    const nid = nodeEl.dataset.rvNode;
+    if(nid === forbiddenNodeId) continue;
+    const rect = nodeEl.getBoundingClientRect();
+    for(const side of ['left', 'right', 'top', 'bottom']){
+      const pt = portCenterScreen(rect, cr, side);
+      const d = Math.hypot(pt.x - px, pt.y - py);
+      if(d <= maxSnapDist && (!best || d < best.d)){
+        best = { nodeId: nid, side, pt, nodeEl, d };
+      }
+    }
+  }
+  if(best) return best;
+
+  // 3. Cursor directly inside a card -> pick closest port of that card
+  const directNode = document.elementFromPoint(clientX, clientY)?.closest('[data-rv-node]');
+  if(directNode && directNode.dataset.rvNode !== forbiddenNodeId){
+    const rect = directNode.getBoundingClientRect();
+    let bestSide = null;
+    for(const side of ['left', 'right', 'top', 'bottom']){
+      const pt = portCenterScreen(rect, cr, side);
+      const d = Math.hypot(pt.x - px, pt.y - py);
+      if(!bestSide || d < bestSide.d) bestSide = { side, pt, d };
+    }
+    if(bestSide) return { nodeId: directNode.dataset.rvNode, side: bestSide.side, pt: bestSide.pt, nodeEl: directNode };
+  }
+  return null;
+}
+
+drawMap = function(){
+  const canvas = studio();
+  if(!canvas) return;
+  const svg = canvas.querySelector('.rv-map-links');
+  const labels = canvas.querySelector('.rv-edge-labels');
+  const handles = canvas.querySelector('.rv-edge-handles');
+  if(!svg || !labels) return;
+  svg.setAttribute('viewBox', \`0 0 \${canvas.clientWidth} \${canvas.clientHeight}\`);
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '<defs><marker id="rv-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0.5 1.2 L 9.5 5 L 0.5 8.8 z" fill="context-stroke"></path></marker></defs>';
+  labels.innerHTML = '';
+  if(handles) handles.innerHTML = '';
+
+  for(const e of mapEdges()){
+    const points = edgePoints(e);
+    if(!points) continue;
+    const isGhost = relinkGesture?.moved && relinkGesture.edgeId === e.id;
+    const d = curve(points.a, points.b, points.fromSide, points.toSide);
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'rv-edge ' + (e.type === 'influence' ? 'influence' : e.truth === 'confirmed' ? 'confirmed' : e.truth === 'proposal' ? 'proposed' : '') + (inspector?.id === e.id ? ' rv-active-edge' : '') + (isGhost ? ' rv-edge-ghost' : ''));
+    path.dataset.rvEdgeLine = e.id;
+    path.setAttribute('marker-end', 'url(#rv-arrow)');
+    svg.appendChild(path);
+
+    const hit = document.createElementNS(NS, 'path');
+    hit.setAttribute('d', d);
+    hit.setAttribute('class', 'rv-link-hit cursor-interaction');
+    hit.dataset.rvEdge = e.id;
+    svg.appendChild(hit);
+
+    const totalLen = path.getTotalLength();
+    if(totalLen >= 28 && !isGhost){
+      const middle = path.getPointAtLength(totalLen * 0.5);
+      const lblBtn = document.createElement('button');
+      lblBtn.type = 'button';
+      lblBtn.className = 'rv-edge-label cursor-interaction' + (totalLen < 78 ? ' rv-edge-label-compact' : '');
+      lblBtn.dataset.rvEdge = e.id;
+      lblBtn.dataset.selected = String(inspector?.id === e.id);
+      lblBtn.style.left = middle.x + 'px';
+      lblBtn.style.top = middle.y + 'px';
+      lblBtn.textContent = shortTypes[e.type];
+      lblBtn.setAttribute('aria-label', label(e.from) + ' → ' + label(e.to) + ': ' + types[e.type]);
+      labels.appendChild(lblBtn);
+    }
+
+    // Show draggable endpoint handles for the selected arrow
+    if(handles && inspector?.kind === 'edge' && inspector.id === e.id && !isGhost){
+      const makeHandle = (end, pt, tipText) => {
+        const h = document.createElement('button');
+        h.type = 'button';
+        h.className = 'rv-edge-handle';
+        h.dataset.rvRelinkEdge = e.id;
+        h.dataset.rvRelinkEnd = end;
+        h.style.left = pt.x + 'px';
+        h.style.top = pt.y + 'px';
+        h.setAttribute('aria-label', tipText);
+        h.setAttribute('title', tipText);
+        h.dataset.tooltip = tipText;
+        handles.appendChild(h);
+      };
+      makeHandle('from', points.a, 'Потяните, чтобы перенести начало стрелки');
+      makeHandle('to', points.b, 'Потяните, чтобы перенести наконечник стрелки');
+    }
+  }
+  drawDraft();
+};
+
+drawDraft = function(){
+  const canvas = studio();
+  if(!canvas) return;
+  const svg = canvas.querySelector('.rv-map-links');
+  if(!svg) return;
+  svg.querySelector('.rv-draft-edge')?.remove();
+  app.querySelectorAll('.rv-port-snap').forEach(p => p.classList.remove('rv-port-snap'));
+  app.querySelectorAll('.rv-link-target').forEach(n => n.classList.remove('rv-link-target'));
+
+  const cr = canvas.getBoundingClientRect();
+  const z = camera.z || 1;
+
+  if(relinkGesture?.moved){
+    const ed = db.edges.find(x => x.id === relinkGesture.edgeId);
+    if(!ed) return;
+    const fixedNodeId = relinkGesture.end === 'from' ? ed.to : ed.from;
+    const fixedEl = canvas.querySelector('[data-rv-node="' + topId(fixedNodeId) + '"]');
+    if(!fixedEl) return;
+    const fixedSide = relinkGesture.fixedSide;
+    const fixedRect = fixedEl.getBoundingClientRect();
+    const snap = findSnapPort(relinkGesture.lastX, relinkGesture.lastY, topId(fixedNodeId));
+    let cursorPt = { x: relinkGesture.lastX - cr.left, y: relinkGesture.lastY - cr.top };
+    let freeSide = _portOpposite[fixedSide];
+    if(snap){
+      freeSide = snap.side;
+      snap.nodeEl.classList.add('rv-link-target');
+      snap.nodeEl.querySelector(\`[data-rv-port="\${snap.nodeId}"][data-side="\${snap.side}"]\`)?.classList.add('rv-port-snap');
+      const nFree = _portNormals[freeSide];
+      cursorPt = relinkGesture.end === 'to'
+        ? { x: snap.pt.x + nFree[0] * (8 * z + 1.5), y: snap.pt.y + nFree[1] * (8 * z + 1.5) }
+        : snap.pt;
+    }
+
+    let a, b, fromSide, toSide;
+    if(relinkGesture.end === 'to'){
+      fromSide = fixedSide;
+      toSide = freeSide;
+      a = portCenterScreen(fixedRect, cr, fromSide);
+      b = cursorPt;
+    } else {
+      fromSide = freeSide;
+      toSide = fixedSide;
+      a = cursorPt;
+      const bCenter = portCenterScreen(fixedRect, cr, toSide);
+      const nB = _portNormals[toSide];
+      b = { x: bCenter.x + nB[0] * (8 * z + 1.5), y: bCenter.y + nB[1] * (8 * z + 1.5) };
+    }
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('class', 'rv-draft-edge');
+    path.setAttribute('marker-end', 'url(#rv-arrow)');
+    path.setAttribute('d', curve(a, b, fromSide, toSide));
+    svg.appendChild(path);
+    return;
+  }
+
+  if(gesture?.kind !== 'link') return;
+  const n = canvas.querySelector('[data-rv-node="' + gesture.from + '"]');
+  if(!n) return;
+  const rr = n.getBoundingClientRect();
+  const side = gesture.side;
+  const a = portCenterScreen(rr, cr, side);
+  let b = { x: gesture.lastX - cr.left, y: gesture.lastY - cr.top };
+  let toSide = _portOpposite[side];
+
+  const snap = findSnapPort(gesture.lastX, gesture.lastY, gesture.from);
+  if(snap){
+    toSide = snap.side;
+    const nB = _portNormals[toSide];
+    b = { x: snap.pt.x + nB[0] * (8 * z + 1.5), y: snap.pt.y + nB[1] * (8 * z + 1.5) };
+    snap.nodeEl.classList.add('rv-link-target');
+    snap.nodeEl.querySelector(\`[data-rv-port="\${snap.nodeId}"][data-side="\${snap.side}"]\`)?.classList.add('rv-port-snap');
+  }
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('class', 'rv-draft-edge');
+  path.setAttribute('marker-end', 'url(#rv-arrow)');
+  path.setAttribute('d', curve(a, b, side, toSide));
+  svg.appendChild(path);
+};
+
+// Re-attach existing arrow by dragging either endpoint handle OR dragging directly on an arrow line
+app.addEventListener('pointerdown', e => {
+  if(!e.isPrimary || e.button !== 0 || view.page !== 'logic' || !modalLayer.hidden) return;
+  if(mode !== 'work' && mode !== 'link') return;
+
+  const handle = e.target.closest('.rv-edge-handle[data-rv-relink-edge]');
+  if(handle){
+    const edgeId = handle.dataset.rvRelinkEdge;
+    const end = handle.dataset.rvRelinkEnd;
+    const ed = db.edges.find(x => x.id === edgeId);
+    if(!ed) return;
+    const pts = edgePoints({ ...ed, from: topId(ed.from), to: topId(ed.to) });
+    if(!pts) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    relinkGesture = {
+      edgeId,
+      end,
+      fixedSide: end === 'from' ? pts.toSide : pts.fromSide,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: true,
+      before: copy(db),
+    };
+    app.setPointerCapture(e.pointerId);
+    drawMap();
+    return;
+  }
+
+  const hitLine = e.target.closest('.rv-link-hit[data-rv-edge]');
+  if(hitLine && mode === 'work'){
+    const edgeId = hitLine.dataset.rvEdge;
+    const ed = db.edges.find(x => x.id === edgeId);
+    if(!ed) return;
+    const pts = edgePoints({ ...ed, from: topId(ed.from), to: topId(ed.to) });
+    if(!pts) return;
+    const cr = studio().getBoundingClientRect();
+    const cx = e.clientX - cr.left, cy = e.clientY - cr.top;
+    const dFrom = Math.hypot(cx - pts.a.x, cy - pts.a.y);
+    const dTo = Math.hypot(cx - pts.b.x, cy - pts.b.y);
+    const end = dFrom < dTo ? 'from' : 'to';
+    e.preventDefault();
+    relinkGesture = {
+      edgeId,
+      end,
+      fixedSide: end === 'from' ? pts.toSide : pts.fromSide,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+      before: copy(db),
+    };
+    app.setPointerCapture(e.pointerId);
+  }
+}, true);
+
+app.addEventListener('pointermove', e => {
+  if(!relinkGesture) return;
+  if(!relinkGesture.moved && Math.hypot(e.clientX - relinkGesture.startX, e.clientY - relinkGesture.startY) > 6){
+    relinkGesture.moved = true;
+    drawMap();
+  }
+  if(!relinkGesture.moved) return;
+  relinkGesture.lastX = e.clientX;
+  relinkGesture.lastY = e.clientY;
+  drawDraft();
+});
+
+app.addEventListener('pointerup', e => {
+  if(!relinkGesture) return;
+  const g = relinkGesture;
+  relinkGesture = null;
+  if(app.hasPointerCapture(e.pointerId)) app.releasePointerCapture(e.pointerId);
+  app.querySelectorAll('.rv-port-snap').forEach(p => p.classList.remove('rv-port-snap'));
+  app.querySelectorAll('.rv-link-target').forEach(n => n.classList.remove('rv-link-target'));
+
+  if(!g.moved){
+    edgeDetails(g.edgeId);
+    report('Потяните за кружок в начале или конце стрелки, чтобы перенести её на другой порт или карточку.');
+    return;
+  }
+
+  suppressClickUntil = Date.now() + 400;
+  const ed = db.edges.find(x => x.id === g.edgeId);
+  if(!ed){ drawMap(); return; }
+  const fixedNodeId = g.end === 'from' ? topId(ed.to) : topId(ed.from);
+  const snap = findSnapPort(e.clientX, e.clientY, fixedNodeId);
+  if(!snap){
+    drawMap();
+    report('Отпустите стрелку на карточке или порту, чтобы переподключить её.');
+    return;
+  }
+
+  const nextFrom = g.end === 'from' ? snap.nodeId : ed.from;
+  const nextTo = g.end === 'to' ? snap.nodeId : ed.to;
+  if(topId(nextFrom) === topId(nextTo)){
+    drawMap();
+    report('Нельзя замкнуть стрелку на ту же самую карточку.');
+    return;
+  }
+
+  const trial = db.edges.filter(x => x.id !== ed.id).concat({ ...ed, from: nextFrom, to: nextTo });
+  if(hasCycle(trial)){
+    drawMap();
+    report('Такая связь создаёт замкнутый круг. Для обратной связи выберите «Требует перепроверки».');
+    return;
+  }
+
+  pushSnapshot(g.before);
+  ed.from = nextFrom;
+  ed.to = nextTo;
+  ed.fromPort = g.end === 'from' ? snap.side : g.fixedSide;
+  ed.toPort = g.end === 'to' ? snap.side : g.fixedSide;
+  ed.pinPorts = true;
+  ed.origin = 'proposal';
+  ed.truth = 'proposal';
+  ed.status = 'open';
+  inspector = { kind: 'edge', id: ed.id };
+  repaint();
+  applyCamera();
+  report('Стрелка перенесена. Можно отменить (Ctrl+Z).');
+});
+
+app.addEventListener('pointercancel', () => {
+  if(!relinkGesture) return;
+  relinkGesture = null;
+  drawMap();
+});
+
+app.addEventListener('pto:render', () => {
+  if(view.page === 'logic'){
+    syncDockState();
+    initDockRovingTabindex();
+    refreshIcons();
+  }
+});
+`;
+
+html = replaceExact(
+  html,
+  `ensureLayout();
+
+toolbarRender();persist();app.ptoNavigate('logic');`,
+  `${studioJs}
+ensureLayoutV4();
+toolbarRender();
+app.ptoNavigate('logic');
+initServerSync();`,
+  'inject studioJs'
+);
+
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, html, 'utf8');
+console.log('Built index.html:', Buffer.byteLength(html), 'bytes');
