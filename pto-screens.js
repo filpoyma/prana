@@ -124,6 +124,12 @@ const state={
   passportPick:{},
   review:{},
   extras:{welder:true,gnbOrder:true,permit:false,nostroy:true,verifActs:true,vikAndDwg:false},
+  tabConfig:{vdPod:true,vdNad:true,grpsh:true,ndPod:true,ndNad:true,journals:true,gnbCount:11},
+  smetaItems:[],
+  smetaFilter:'all',
+  smetaBusy:false,
+  b24Tasks:[],
+  b24Busy:false,
   answers:{},
   qSync:'idle'
 };
@@ -174,6 +180,22 @@ const packCount=()=>certCount()+Object.values(state.extras).filter(Boolean).leng
 function notify(message){const el=root.querySelector('.pto-notice');el.textContent=message;el.hidden=false;}
 function invalidate(){state.excelReady=false;state.pdfReady=false;state.fullItdChecked=false;state.handed=false;}
 
+function estimateVisibleTabs(){
+  const tc=state.tabConfig;
+  let hidden=0;
+  const gnb=Math.max(0,Math.min(11,Number(tc.gnbCount)||0));
+  for(let i=1;i<=11;i++){
+    if(i>gnb||(i<=6&&!tc.vdPod)||(i>=7&&!tc.ndPod))hidden+=7;
+  }
+  if(!tc.vdPod)hidden+=13;
+  if(!tc.vdNad)hidden+=3;
+  if(!tc.grpsh)hidden+=6;
+  if(!tc.ndPod)hidden+=10;
+  if(!tc.ndNad)hidden+=3;
+  if(!tc.journals)hidden+=9;
+  return {total:125,hidden,visible:125-hidden};
+}
+
 function buildGenerationPayload(){
   const selectedLines=[];
   const vdLines=[];
@@ -208,7 +230,8 @@ function buildGenerationPayload(){
     certsVd:(vdLines.length?vdLines:selectedLines).join('. ')+'.',
     certsNd:(ndLines.length?ndLines:selectedLines).join('. ')+'.',
     certsSteel:steelLines.length?steelLines.join('. ')+'.':'',
-    certsSummary:selectedLines.join('. ')+'.'
+    certsSummary:selectedLines.join('. ')+'.',
+    tabConfig:{...state.tabConfig}
   };
 }
 
@@ -247,6 +270,9 @@ async function runVorParse(fileOrSample){
     if(!res.ok||!data.ok)throw new Error(data.error||'Ошибка разбора PDF');
     state.vorResult=data;
     if(data.meta?.code)state.projectCode=data.meta.code;
+    if(typeof data.meta?.gnbCount==='number'&&data.meta.gnbCount>=0&&data.meta.gnbCount<=11){
+      state.tabConfig.gnbCount=data.meta.gnbCount;
+    }
     if(Array.isArray(data.materials)&&data.materials.length){
       docs=data.materials.map(m=>({
         id:m.id,
@@ -409,10 +435,110 @@ function saveQuestionnaire(){
   },400);
 }
 
+async function loadBitrixTasks(){
+  try{
+    const res=await fetch('/api/integrations/bitrix24',{cache:'no-store'});
+    if(!res.ok)return;
+    const data=await res.json();
+    if(Array.isArray(data.tasks)){
+      state.b24Tasks=data.tasks;
+      if(state.page==='plan')render();
+    }
+  }catch{}
+}
+
+async function sendTestBitrixWebhook(){
+  state.b24Busy=true;
+  render();
+  try{
+    const res=await fetch('/api/integrations/bitrix24',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        title:`Сборка ИТД · ${state.projectCode} · г. Маркс, ул. Дорожная, з/у 8`,
+        objectCode:state.projectCode,
+        approvalDate:state.sourceDate,
+        folderPath:'Z:\\ПРОЕКТЫ - 2025 ГОД\\18. №350 ПРАНА...\\v4 после СМР',
+        status:'new'
+      })
+    });
+    const data=await res.json();
+    if(!res.ok||!data.ok)throw new Error(data.error||'HTTP '+res.status);
+    await loadBitrixTasks();
+    notify(`Вебхук Битрикс24 принят: задача ${data.task.bitrixId} (${data.task.objectCode}).`);
+  }catch(err){
+    notify('Ошибка вебхука Битрикс24: '+err.message);
+  }finally{
+    state.b24Busy=false;
+    render();
+  }
+}
+
+async function loadSmetaFromVor(){
+  state.smetaBusy=true;
+  render();
+  try{
+    let rows=state.vorResult?.rows||[];
+    if(!rows.length){
+      const rVor=await fetch('/api/pilot/parse-vor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample:'both'})});
+      const dVor=await rVor.json();
+      if(!rVor.ok||!dVor.ok)throw new Error(dVor.error||'Ошибка разбора ВОР');
+      state.vorResult=dVor;
+      rows=dVor.rows||[];
+    }
+    const res=await fetch('/api/pilot/smeta-preview',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({rows,projectCode:state.projectCode})
+    });
+    const data=await res.json();
+    if(!res.ok||!data.ok)throw new Error(data.error||'Ошибка сметного маппинга');
+    state.smetaItems=data.items||[];
+    notify(`Подготовлено ${data.count} сметных позиций из ВОР (требуют решения сметчика: ${data.reviewCount}).`);
+  }catch(err){
+    notify('Ошибка подготовки данных для ГРАНД-Сметы: '+err.message);
+  }finally{
+    state.smetaBusy=false;
+    render();
+  }
+}
+
+async function exportSmetaXlsx(){
+  if(!state.smetaItems.length){
+    await loadSmetaFromVor();
+    if(!state.smetaItems.length)return;
+  }
+  state.genBusy='smeta';
+  render();
+  try{
+    const res=await fetch('/api/pilot/export-smeta',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({rows:state.vorResult?.rows||[],projectCode:state.projectCode})
+    });
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`${state.projectCode}_ГРАНД_Смета_ВОР.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    notify(`Таблица для импорта в ГРАНД-Смету скачана (${Math.round(blob.size/1024)} КБ).`);
+  }catch(err){
+    notify('Не удалось выгрузить .xlsx для ГРАНД-Сметы: '+err.message);
+  }finally{
+    state.genBusy='';
+    render();
+  }
+}
+
 function render(){
   root.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('is-active',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false');});
-  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (MVP Очереди 1)`:{projects:'ООО «ПРАНА» / Объекты',archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,plan:'ООО «ПРАНА» / План внедрения (Очереди 0–5)',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
-  main.innerHTML=state.page==='task'?task():state.page==='projects'?projects():state.page==='archive'?archive():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
+  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{projects:'ООО «ПРАНА» / Объекты',archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
+  main.innerHTML=state.page==='task'?task():state.page==='projects'?projects():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
   root.dispatchEvent(new CustomEvent('pto:render',{detail:{page:state.page,tab:state.tab}}));
   if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:16,height:16}});
 }
@@ -484,14 +610,19 @@ function pack(){
   <section class="pto-panel" style="margin-top:16px">
   <div class="pto-sticky-label">МАТЕРИАЛЫ И ОБОРУДОВАНИЕ (${docs.length})</div>${docs.map(d=>{const c=d.candidates?.[state.pick[d.id]||0];const p=d.passports?.[state.passportPick[d.id]||0];return `<div class="pto-row"><div><div class="pto-row-title">${esc(d.title)}</div><div class="pto-row-desc">${c?esc(c.number):'—'}${p?' + '+esc(p.number):''}</div></div><div class="pto-row-actions">${pill(...(statusMap[d.status]||statusMap.review))}<button type="button" class="pto-button ghost cursor-interaction" data-open-doc="${d.id}">Выбрать</button></div></div>`;}).join('')}
   <div class="pto-sticky-label">ОРГДОКУМЕНТЫ И ВНЕШНИЕ АКТЫ</div>${orgRows.map(([id,t,sub])=>`<div class="pto-row"><div><div class="pto-row-title">${esc(t)}</div><div class="pto-row-desc">${esc(sub)}</div></div><div class="pto-row-actions">${pill(state.extras[id]?'Подтверждено':'На проверке',state.extras[id]?'green':'amber')}<button type="button" class="pto-button cursor-interaction" data-toggle-extra="${id}">${state.extras[id]?'Снять':'Подтвердить'}</button></div></div>`).join('')}</section>
-  <div class="pto-bottom"><span class="pto-small">Генерация Excel и Word доступна на следующем шаге в любой момент</span>${button('Перейти к генерации файлов →','go-release','primary')}</div>`;
+  ${(()=>{const est=estimateVisibleTabs();const tc=state.tabConfig;return `<section class="pto-panel" style="margin-top:16px"><div class="pto-panel-head"><div><h2>Конструктор 125 вкладок Excel (Очередь 2 · без #REF!)</h2><div class="pto-small">Лишние вкладки безопасно скрываются в <code>workbook.xml</code> — формулы не ломаются</div></div>${pill(`К печати: ${est.visible} из ${est.total}`,'green')}</div><div class="pto-panel-body">
+  <div class="pto-tab-ctor">${[['vdPod','Подземка ВД (СП + АОСР)'],['vdNad','Надземка ВД'],['grpsh','ГРПШ (СП + 5 актов)'],['ndPod','Подземка НД (СП + АОСР)'],['ndNad','Надземка НД'],['journals','Журналы ЖСв1–2 и ОЖР0–6']].map(([k,lbl])=>`<label class="pto-tab-toggle"><input type="checkbox" data-tab-cfg="${k}" ${tc[k]?'checked':''}><span>${lbl}</span></label>`).join('')}</div>
+  <div class="pto-gnb-row"><strong>Переходов ГНБ (по 7 листов каждый): ${tc.gnbCount} из 11</strong><input type="range" min="0" max="11" value="${tc.gnbCount}" data-tab-gnb="1"><span>Скрыто лишних вкладок: <strong>${est.hidden}</strong></span></div>
+  </div></section>`;})()}
+  <div class="pto-bottom"><span class="pto-small">Настройка конструктора сразу применяется к скачиваемому .xlsx на шаге 4</span>${button('Перейти к генерации файлов →','go-release','primary')}</div>`;
 }
 
 function release(){
   const unconfirmed=docs.filter(d=>d.status!=='confirmed').length;
+  const est=estimateVisibleTabs();
   return `${unconfirmed?`<div class="pto-callout amber" style="margin-bottom:14px">Осталось неподтверждённых позиций: ${unconfirmed}. Вы уже можете скачать черновики Excel и Word для проверки — выбранные текущие кандидаты будут подставлены в файлы.</div>`:''}
   <div class="pto-release-grid">
-  <section class="pto-panel pto-release-card"><span class="pto-file-icon">XLS</span><h2>Реальный Excel · лист ИСХОДНИК (125 вкл.)</h2><p>Хирургически заполняет ячейки <code>D2, D5, D13, K13, D320, D324, D327, D328, D332, D370</code> в копии реальной книги ООО «ПРАНА» — все 124 остальные вкладки, стили и формулы остаются нетронутыми.</p>${pill(state.excelReady?'Сформирован и скачан':'Готов к генерации',state.excelReady?'green':'blue')}<div class="pto-actions">${button(state.genBusy==='excel'?'Формируем .xlsx…':'Скачать заполненный Excel (.xlsx)','download-excel','primary',!!state.genBusy)}${button('Сводка полей','preview-draft')}</div><div class="pto-folder">${esc(state.projectCode)}_ИТД_ИСХОДНИК_ПРАНА.xlsx (~2 МБ)</div></section>
+  <section class="pto-panel pto-release-card"><span class="pto-file-icon">XLS</span><h2>Реальный Excel · ИСХОДНИК (${est.visible} из 125 вкл.)</h2><p>Заполняет ячейки листа <code>ИСХОДНИК</code> и применяет конструктор вкладок (скрыто лишних: <strong>${est.hidden}</strong>, ГНБ: <strong>${state.tabConfig.gnbCount}</strong>, ошибок <code>#REF!</code>: 0).</p>${pill(state.excelReady?'Сформирован и скачан':'Готов к генерации',state.excelReady?'green':'blue')}<div class="pto-actions">${button(state.genBusy==='excel'?'Формируем .xlsx…':'Скачать заполненный Excel (.xlsx)','download-excel','primary',!!state.genBusy)}${button('Сводка полей','preview-draft')}</div><div class="pto-folder">${esc(state.projectCode)}_ИТД_ИСХОДНИК_ПРАНА.xlsx (~2 МБ)</div></section>
   <section class="pto-panel pto-release-card"><span class="pto-file-icon">DOC</span><h2>Реальные Акты верификации №1–3 (.docx)</h2><p>Подставляет дату акта (${fmt(state.actDate)}), объект, зав. № ГРПШ (${esc(state.grpshSerial)}) и выбранные сертификаты сразу во все 3 Word-шаблона СТО Газпром 2.19-2020.</p>${pill(state.pdfReady?'Сформированы и скачаны':'Готовы к генерации',state.pdfReady?'green':'blue')}<div class="pto-actions">${button(state.genBusy==='word-all'?'Собираем ZIP…':'Скачать все 3 акта (.zip)','download-word-all','primary',!!state.genBusy)}</div><div class="pto-actions" style="margin-top:8px">${button('Акт №1 (.docx)','download-word-1','',!!state.genBusy)}${button('Акт №2 (.docx)','download-word-2','',!!state.genBusy)}${button('Акт №3 ГРПШ (.docx)','download-word-3','',!!state.genBusy)}</div></section></div>
   <section class="pto-panel" style="margin-top:16px"><div class="pto-panel-head"><h2>Закрытие задачи ПТО и передача на подпись</h2>${pill(state.handed?'Передано на подпись':'Финальная проверка',state.handed?'green':'amber')}</div><div class="pto-panel-body"><p class="pto-small">После проверки скачанной книги Excel (125 вкл.) и Актов верификации №1–3 инженер выводит комплект в PDF, печатает 2 экз., закрывает задачу в Битрикс24 и передаёт в филиал ПАО «Газпром газораспределение Саратовская область».</p><label class="pto-check"><input type="checkbox" data-check="fullItdChecked" ${state.fullItdChecked?'checked':''}>Подтверждаю: сгенерированные файлы проверены, комплект готов к передаче</label><div class="pto-actions">${button(state.handed?'Передача отмечена':'Завершить задачу и передать на подпись','handoff','primary',!state.fullItdChecked||state.handed)}</div></div></section>`;
 }
@@ -528,6 +659,17 @@ function archive(){
   <section class="pto-panel">${filtered.length?filtered.slice(0,120).map(c=>`<div class="pto-row"><div><div class="pto-row-title">${esc(c.number||c.name)} ${pill(c.kind==='cert'?'Сертификат':'Паспорт партии',c.kind==='cert'?'blue':'amber')}${c.manufacturer?` ${pill(esc(c.manufacturer))}`:''}${(c.diameters||[]).length?` ${pill('Ø'+c.diameters.join(', '))}`:''}</div><div class="pto-row-desc">${esc(c.path)}</div><div class="pto-small">${c.to?`Срок: ${fmt(c.from)} — ${fmt(c.to)}`:c.batchDate?`Дата партии: ${fmt(c.batchDate)}`:'Без даты'}</div></div><div class="pto-row-actions">${c.url?`<a class="pto-button" href="${esc(c.url)}" target="_blank" rel="noopener">Открыть ↗</a>`:''}</div></div>`).join(''):'<div class="pto-panel-body"><div class="pto-small">По фильтру ничего не найдено.</div></div>'}</section>`;
 }
 
+function smeta(){
+  const items=state.smetaItems||[];
+  const reviewCnt=items.filter(x=>x.needsReview).length;
+  const shown=state.smetaFilter==='review'?items.filter(x=>x.needsReview):items;
+  return `<div class="pto-heading"><div><div class="pto-eyebrow">ОЧЕРЕДЬ 4 · ОСМЕЧИВАНИЕ (ЭТАП 3)</div><h1>Подготовка данных для ГРАНД-Сметы</h1><p class="pto-subtitle">Автоматическая нормализация строк ВОР в.д. + н.д. с предварительной разбивкой по группам ГЭСН и выгрузкой в .xlsx для импорта.</p></div>${pill(items.length?`${items.length} строк готовы`:'Ожидает ВОР',items.length?'green':'blue')}</div>
+  <div class="pto-actions" style="margin:0 0 14px">${button(state.smetaBusy?'Обрабатываем ВОР…':'Сформировать таблицу из ВОР 18/9/1','load-smeta','primary',state.smetaBusy)}${button(state.genBusy==='smeta'?'Формируем .xlsx…':'Скачать .xlsx для ГРАНД-Сметы','export-smeta','',!!state.genBusy||state.smetaBusy)}</div>
+  ${items.length?`<div class="pto-kpis">${[['Всего строк ВОР',items.length],['Авторазметка ГЭСН',items.length-reviewCnt],['Уточнить сметчику',reviewCnt],['ГНБ в объекте',state.vorResult?.meta?.gnbCount||11]].map(([t,n])=>`<div class="pto-kpi"><strong>${n}</strong><span>${t}</span></div>`).join('')}</div>
+  <div class="pto-filter-bar">${[['all',`Все строки (${items.length})`],['review',`Требуют решения сметчика (${reviewCnt})`]].map(([id,lbl])=>`<button type="button" class="pto-button cursor-interaction ${state.smetaFilter===id?'primary':''}" data-smeta-filter="${id}">${lbl}</button>`).join('')}</div>
+  <section class="pto-panel"><div class="pto-vor-table-wrap" style="max-height:520px;margin-top:0;border:0"><table class="pto-vor-table"><thead><tr><th>№</th><th>Раздел</th><th>Наименование из ВОР</th><th>Ед.</th><th>Кол-во</th><th>Группа ГЭСН</th><th>Статус</th></tr></thead><tbody>${shown.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.section)}</td><td><strong>${esc(m.name)}</strong><div class="pto-small">${esc(m.note)}</div></td><td>${esc(m.unit)}</td><td><strong>${esc(m.qty)}</strong></td><td><code>${esc(m.gesnCode)}</code><div class="pto-small">${esc(m.gesnGroup)}</div></td><td>${m.needsReview?pill('Сметчику','amber'):pill('ОК','green')}</td></tr>`).join('')}</tbody></table></div></section>`:`<section class="pto-panel"><div class="pto-panel-body"><p class="pto-small">Нажмите <strong>«Сформировать таблицу из ВОР 18/9/1»</strong> — система разберёт реальные <code>ВОР в.д..pdf</code> и <code>ВОР н.д..pdf</code>, нормализует единицы измерения и разметит каждую позицию по группам ГЭСН для импорта в ГРАНД-Смету (финальный выбор расценок и коэффициентов остаётся за сметчиком).</p></div></section>`}`;
+}
+
 function plan(){
   const queues=[
     ['ОЧЕРЕДЬ 0 · ОБСЛЕДОВАНИЕ','Эталон 18/9/1 и правила','Реальный проект v4, ВОР в.д./н.д., книга Excel (125 вкладок), Word-акты и архив сертификатов','Карта процессов, формализованные правила выбора пар «сертификат + паспорт», список полей ИСХОДНИК','Выполнено на эталоне 18/9/1'],
@@ -539,6 +681,12 @@ function plan(){
   ];
   return `<div class="pto-heading"><div><div class="pto-eyebrow">ДОРОЖНАЯ КАРТА ВНЕДРЕНИЯ · ООО «ПРАНА»</div><h1>Очереди внедрения (0–5) и вопросы для встречи</h1><p class="pto-subtitle">Очередь 1 уже работает в режиме MVP на вкладках «Задача ПТО» и «Архив документов»</p></div>${pill('Очередь 1 · MVP готов','green')}</div>
   <div class="pto-plan">${queues.map(([num,t,input,result,gate])=>`<section class="pto-panel"><div class="pto-plan-label">${num}</div><h2>${esc(t)}</h2><dl><dt>Что нужно</dt><dd>${esc(input)}</dd><dt>Проверяемый результат</dt><dd>${esc(result)}</dd><dt>Условие перехода</dt><dd>${esc(gate)}</dd></dl></section>`).join('')}</div>
+  <div class="pto-q-section"><div class="pto-heading" style="margin-bottom:12px"><div><div class="pto-eyebrow">УРОВЕНЬ 3 · ВНЕДРЕНИЕ В КОНТУР ООО «ПРАНА»</div><h2>Локальный контур (On-Premise), Z:\ и Битрикс24</h2></div>${pill('Zero-Cloud · готово в репозитории','green')}</div>
+  <div class="pto-release-grid">
+    <section class="pto-panel pto-release-card"><h3>Локальный запуск без облака (onprem/)</h3><p>Контейнер Docker / Node.js 22 + Python 3 разворачивается внутри офисной сети ООО «ПРАНА» и подключает сетевой диск <code>Z:\</code> (<code>\\fileserver</code>) строго в режиме чтения — данные не покидают компанию.</p><div class="pto-code-box">cd onprem && docker compose up -d
+CERT_ROOT="Z:\\Сертификаты" node onprem/sync-fileserver.mjs</div></section>
+    <section class="pto-panel pto-release-card"><h3>Живой вебхук-приёмник Битрикс24</h3><p>URL для исходящего вебхука Битрикс24 (<code>ONTASKADD</code>): <code>https://prana-org.pro/api/integrations/bitrix24</code>. Принято задач: <strong>${state.b24Tasks.length}</strong>.</p><div class="pto-actions">${button(state.b24Busy?'Отправляем…':'Тест вебхука Битрикс24 (создать задачу)','test-b24','primary',state.b24Busy)}</div>${state.b24Tasks.length?`<div style="margin-top:10px">${state.b24Tasks.slice(0,3).map(t=>`<div class="pto-small" style="padding:5px 0;border-top:1px solid var(--pto-line)"><strong>${esc(t.bitrixId)}</strong> · ${esc(t.objectCode)} — ${esc(t.title)}</div>`).join('')}</div>`:''}</section>
+  </div></div>
   <div class="pto-q-section"><div class="pto-heading" style="margin-bottom:12px"><div><div class="pto-eyebrow">ПОДГОТОВКА ТЗ НА ВСТРЕЧЕ</div><h2>Уточняющие вопросы для ООО «ПРАНА»</h2></div><span class="pto-pill blue" id="pto-q-status">${state.qSync==='saved'?'Ответы сохранены на сервере':'Введите ответы — сохраняются автоматически'}</span></div>
   ${pilotQuestions.map(sec=>`<section class="pto-panel" style="margin-bottom:12px"><div class="pto-sticky-label">${esc(sec.group)}</div>${sec.items.map(([qid,qtext])=>`<div class="pto-q-card"><label for="pto-q-${qid}">${esc(qtext)}</label><textarea id="pto-q-${qid}" data-q-answer="${qid}" placeholder="Зафиксируйте ответ заказчика…">${esc(state.answers[qid]||'')}</textarea></div>`).join('')}</section>`).join('')}</div>`;
 }
@@ -556,6 +704,7 @@ root.addEventListener('click',e=>{
   if(target.dataset.doc){state.selected=target.dataset.doc;render();return;}
   if(target.dataset.openDoc){state.selected=target.dataset.openDoc;state.tab='certs';render();return;}
   if(target.dataset.archiveFilter){state.archiveFilter=target.dataset.archiveFilter;render();return;}
+  if(target.dataset.smetaFilter){state.smetaFilter=target.dataset.smetaFilter;render();return;}
   if(target.dataset.toggleExtra){const id=target.dataset.toggleExtra;state.extras[id]=!state.extras[id];render();return;}
   const action=target.dataset.action;
   if(!action)return;
@@ -589,11 +738,16 @@ root.addEventListener('click',e=>{
   if(action==='download-word-1'){downloadGeneratedFile('/api/pilot/generate-word?act=1','Акт_верификации_1_ПРАНА.docx','word-1');return;}
   if(action==='download-word-2'){downloadGeneratedFile('/api/pilot/generate-word?act=2','Акт_верификации_2_ПРАНА.docx','word-2');return;}
   if(action==='download-word-3'){downloadGeneratedFile('/api/pilot/generate-word?act=3','Акт_верификации_3_ГРПШ_ПРАНА.docx','word-3');return;}
+  if(action==='load-smeta'){loadSmetaFromVor();return;}
+  if(action==='export-smeta'){exportSmetaXlsx();return;}
+  if(action==='test-b24'){sendTestBitrixWebhook();return;}
   if(action==='handoff'){if(!state.fullItdChecked)return;state.handed=true;render();notify('Отмечено завершение задачи ПТО и передача комплекта на подпись.');return;}
 });
 
 root.addEventListener('change',e=>{
   const t=e.target;
+  if(t.dataset.tabCfg){state.tabConfig[t.dataset.tabCfg]=t.checked;render();return;}
+  if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.dataset.field){
     state[t.dataset.field]=t.value;
     docs.forEach(d=>{if(d.status==='confirmed')d.status='review';});
@@ -604,6 +758,7 @@ root.addEventListener('change',e=>{
     return;
   }
   if(t.dataset.textField){state[t.dataset.textField]=t.value;return;}
+  if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.dataset.check){state[t.dataset.check]=t.checked;render();return;}
   if(t.dataset.review){state.review[t.dataset.review]=t.checked;render();return;}
   if(t.dataset.candidate!==undefined){const d=getDoc();state.pick[d.id]=Number(t.dataset.candidate);state.review[d.id]=false;if(d.status==='confirmed')d.status='review';render();return;}
@@ -613,6 +768,7 @@ root.addEventListener('change',e=>{
 root.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.textField){state[t.dataset.textField]=t.value;return;}
+  if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.id==='pto-arch-search'){state.archiveQuery=t.value;render();const el=root.querySelector('#pto-arch-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
   if(t.dataset.qAnswer){state.answers[t.dataset.qAnswer]=t.value;saveQuestionnaire();}
 });
@@ -622,5 +778,6 @@ root.ptoNavigate=(page,tab)=>{if(page)state.page=page;if(tab)state.tab=tab;rende
 root.ptoSnapshot=()=>({page:state.page,tab:state.tab,selected:state.selected,project:state.projectCode,sourceDate:state.sourceDate,permissionDate:state.permissionDate,purchaseDate:state.purchaseDate,documentStates:docs.map(d=>({id:d.id,title:d.title,status:d.status}))});
 loadArchiveFromServer();
 loadQuestionnaire();
+loadBitrixTasks();
 render();
 })();

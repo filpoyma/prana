@@ -537,11 +537,60 @@ def cmd_match(archive_json_path: str, payload_json_path: str):
     }
 
 
+def compute_hidden_sheets(all_sheet_names: list, tab_config: dict) -> set:
+    """
+    Determines which of the 125 real PRANA workbook sheets should be marked
+    state="hidden" (never deleted -> zero #REF! formula corruption).
+    """
+    if not isinstance(tab_config, dict) or not tab_config:
+        return set()
+
+    vd_pod = tab_config.get("vdPod", True)
+    vd_nad = tab_config.get("vdNad", True)
+    grpsh = tab_config.get("grpsh", True)
+    nd_pod = tab_config.get("ndPod", True)
+    nd_nad = tab_config.get("ndNad", True)
+    journals = tab_config.get("journals", True)
+    try:
+        gnb_count = max(0, min(11, int(tab_config.get("gnbCount", 11))))
+    except Exception:
+        gnb_count = 11
+
+    hidden = set()
+    gnb_re = re.compile(r"^(\d{1,2})(гнб|прот|проф|ИП|АП|карта|АПБК)$")
+    for name in all_sheet_names:
+        if name in ("ИСХОДНИК", "АЗСО"):
+            continue
+        m = gnb_re.match(name)
+        if m:
+            num = int(m.group(1))
+            if num > gnb_count:
+                hidden.add(name)
+            elif num <= 6 and not vd_pod:
+                hidden.add(name)
+            elif num >= 7 and not nd_pod:
+                hidden.add(name)
+            continue
+        if not vd_pod and name in ("СПподВД", "12подс", "13мпэтр", "14мцв", "15каб", "16зпес", "17очПЭВД", "испподВД", "18кран", "19зпес", "20лент", "21змех", "22ков"):
+            hidden.add(name)
+        if not vd_nad and name in ("СПнадВД", "23очСТВД", "испнадзВД"):
+            hidden.add(name)
+        if not grpsh and name in ("СПГРПШ", "42подставка", "43ГРПШ", "44молнзазем", "45площ", "46огражд"):
+            hidden.add(name)
+        if not nd_pod and name in ("СПподНД", "33подс", "34мпэтр", "35мцв", "36каб", "37зпес", "38лент", "39змех", "40очПЭНД", "испподНД"):
+            hidden.add(name)
+        if not nd_nad and name in ("СПнадНД", "41очСТНД", "испнадзНД"):
+            hidden.add(name)
+        if not journals and (name.startswith("ЖСв") or name.startswith("ОЖР")):
+            hidden.add(name)
+    return hidden
+
+
 def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str):
     """
-    Surgically updates specific string cells in sheet ИСХОДНИК (xl/worksheets/sheet121.xml)
-    and appends new shared strings in xl/sharedStrings.xml, leaving all 124 other sheets,
-    formulas, drawings, styles, and print layouts 100% byte-for-byte untouched!
+    Surgically updates specific string cells in sheet ИСХОДНИК (xl/worksheets/sheet121.xml),
+    optionally hides unused tabs via workbook.xml state="hidden" (zero #REF! errors!),
+    and leaves all 124 other sheets, formulas, drawings, styles, and print layouts untouched.
     """
     payload = json.loads(Path(payload_json_path).read_text("utf-8"))
     obj_name = str(payload.get("objectName") or "").strip()
@@ -554,6 +603,7 @@ def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str
     certs_vd = str(payload.get("certsVd") or "").strip()
     certs_nd = str(payload.get("certsNd") or "").strip()
     certs_steel = str(payload.get("certsSteel") or "").strip()
+    tab_config = payload.get("tabConfig") or {}
 
     updates = {}
     if obj_name:
@@ -582,17 +632,33 @@ def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str
     ET.register_namespace("", NS)
 
     with zipfile.ZipFile(template_xlsx, "r") as zin:
-        wb = ET.fromstring(zin.read("xl/workbook.xml"))
+        wb_bytes = zin.read("xl/workbook.xml")
+        for m_ns in re.finditer(rb'xmlns:([a-zA-Z0-9_]+)="([^"]+)"', wb_bytes[:2000]):
+            ET.register_namespace(m_ns.group(1).decode(), m_ns.group(2).decode())
+        wb = ET.fromstring(wb_bytes)
         rels = ET.fromstring(zin.read("xl/_rels/workbook.xml.rels"))
         rel_map = {el.attrib["Id"]: el.attrib["Target"] for el in rels}
+
+        all_sheet_els = wb.findall(f".//{{{NS}}}sheet")
+        all_names = [sh.attrib.get("name", "") for sh in all_sheet_els]
+        hidden_set = compute_hidden_sheets(all_names, tab_config)
+
         target_sheet = None
-        for sh in wb.findall(f".//{{{NS}}}sheet"):
-            if sh.attrib.get("name") == "ИСХОДНИК":
+        for sh in all_sheet_els:
+            sname = sh.attrib.get("name", "")
+            if sname == "ИСХОДНИК":
                 rid = sh.attrib[f"{{{R_NS}}}id"]
                 target_sheet = "xl/" + rel_map[rid].lstrip("/")
-                break
+            if tab_config:
+                if sname in hidden_set:
+                    sh.set("state", "hidden")
+                elif "state" in sh.attrib:
+                    del sh.attrib["state"]
+
         if not target_sheet:
             raise RuntimeError("Sheet ИСХОДНИК not found in template")
+
+        new_wb_xml = ET.tostring(wb, encoding="utf-8", xml_declaration=True) if tab_config else wb_bytes
 
         ss_root = ET.fromstring(zin.read("xl/sharedStrings.xml"))
         existing_si = ss_root.findall(f"{{{NS}}}si")
@@ -612,10 +678,7 @@ def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str
         ss_root.set("uniqueCount", str(next_idx))
         new_ss_xml = ET.tostring(ss_root, encoding="utf-8", xml_declaration=True)
 
-        # Patch only the target cell <v> tags in sheet121.xml using ET
-        # Preserve extra namespaces present on worksheet root
         sheet_bytes = zin.read(target_sheet)
-        # Collect namespace declarations from original header so Excel stays 100% happy
         for m_ns in re.finditer(rb'xmlns:([a-zA-Z0-9_]+)="([^"]+)"', sheet_bytes[:1500]):
             ET.register_namespace(m_ns.group(1).decode(), m_ns.group(2).decode())
 
@@ -635,14 +698,24 @@ def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str
 
         with zipfile.ZipFile(out_xlsx, "w", compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
-                if item.filename == "xl/sharedStrings.xml":
+                if item.filename == "xl/workbook.xml":
+                    zout.writestr(item, new_wb_xml)
+                elif item.filename == "xl/sharedStrings.xml":
                     zout.writestr(item, new_ss_xml)
                 elif item.filename == target_sheet:
                     zout.writestr(item, new_sheet_xml)
                 else:
                     zout.writestr(item, zin.read(item.filename))
 
-    return {"ok": True, "updatedCells": updated_cells, "sheet": target_sheet, "size": Path(out_xlsx).stat().st_size}
+    return {
+        "ok": True,
+        "updatedCells": updated_cells,
+        "sheet": target_sheet,
+        "totalSheets": len(all_names),
+        "hiddenSheets": len(hidden_set),
+        "visibleSheets": len(all_names) - len(hidden_set),
+        "size": Path(out_xlsx).stat().st_size,
+    }
 
 
 def patch_docx_paragraphs(src_docx: Path, dst_docx: Path, replacements: dict):
@@ -742,6 +815,177 @@ def cmd_generate_word(templates_dir: str, payload_json_path: str, out_path: str,
     return {"ok": True, "mode": "zip", "files": generated, "size": Path(out_path).stat().st_size}
 
 
+def map_row_to_gesn(row: dict) -> dict:
+    name = str(row.get("name") or "")
+    nl = name.lower()
+    sec = str(row.get("section") or "")
+    unit = str(row.get("unit") or "").replace("м3", "м³").replace("м2", "м²")
+    qty = str(row.get("qty") or "")
+
+    code, group, note, needs_review = "ГЭСН 24-02 (уточнить)", "Наружный газопровод", "Требует выбора расценки сметчиком", True
+    if "экскаватор" in nl:
+        code, group, note, needs_review = "ГЭСН 01-01-013", "Земляные работы (мех.)", "Разработка грунта экскаватором", False
+    elif "вручную" in nl or "доработка грунта" in nl:
+        code, group, note, needs_review = "ГЭСН 01-02-055", "Земляные работы (руч.)", "Доработка / разработка грунта вручную", False
+    elif "песчаных слоев" in nl or "засыпка траншеи песком" in nl:
+        code, group, note, needs_review = "ГЭСН 01-02-027", "Устройство песчаного основания/засыпки", "Песок для строительных работ", False
+    elif "обратная засыпка" in nl:
+        code, group, note, needs_review = "ГЭСН 01-01-033", "Обратная засыпка", "Засыпка траншей и котлованов грунтом", False
+    elif "планировка" in nl:
+        code, group, note, needs_review = "ГЭСН 01-02-025", "Планировка площадей", "Восстановление и планировка", False
+    elif "методом гнб" in nl or "установок гнб" in nl:
+        code, group, note, needs_review = "ГЭСН 04-01-065", "Бестраншейная прокладка (ГНБ / ННБ)", "Проверить диаметр и категорию грунта", True
+    elif "трубы пэ" in nl and "монтаж" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-001", "Монтаж ПЭ газопровода", "Открытый способ прокладки ПЭ100 SDR11", False
+    elif "трубы стальной" in nl and "монтаж" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-012", "Монтаж стального газопровода", "Надземная/выходная часть, проверить АКЗ", False
+    elif "цокольного ввода" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-030", "Выход из земли (цокольный ввод)", "Учитывать комплект цокольного ввода", False
+    elif "крана" in nl or "ифс" in nl or "нспс" in nl or "отвод" in nl or "переход" in nl or "заглушка" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-041", "Арматура и фасонные части", "Сверить прайс/материал по спецификации", True
+    elif "сварка стыков" in nl or "сварка пэ" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-052", "Сварочные работы (ЗН / встык / сталь)", "Проверить учёт деталей с ЗН", False
+    elif "очистка" in nl or "испытание" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-101", "Очистка и пневмоиспытания / ВИК / РК", "Приёмочные испытания газопровода", False
+    elif "сигнальной ленты" in nl or "провода-спутника" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-061", "Лента ЛСГ и провод-спутник", "Укладка в траншее / протяжка с ГНБ", False
+    elif "грпш" in nl or "молниезащиты" in nl or "молниеотвода" in nl or "свечи" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-075", "Узел ГРПШ и обвязка", "Проверить стоимость оборудования ГРПШ отдельно", True
+    elif "столбиков" in nl or "табличек" in nl:
+        code, group, note, needs_review = "ГЭСН 24-02-065", "Опознавательные знаки", "Столбики СОГ и таблички", False
+
+    return {
+        "section": sec,
+        "num": row.get("num", ""),
+        "name": name,
+        "unit": unit,
+        "qty": qty,
+        "gesnCode": code,
+        "gesnGroup": group,
+        "note": note,
+        "needsReview": needs_review,
+    }
+
+
+def write_simple_xlsx(out_path: str, sheet_title: str, headers: list, data_rows: list):
+    """Creates a clean, standards-compliant standalone .xlsx file using pure Python stdlib."""
+    def xml_esc(s):
+        return (
+            str(s or "")
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+        )
+
+    def col_letter(idx: int) -> str:
+        res = ""
+        n = idx + 1
+        while n > 0:
+            n, rem = divmod(n - 1, 26)
+            res = chr(65 + rem) + res
+        return res
+
+    rows_xml = []
+    all_rows = [headers] + data_rows
+    for r_idx, row in enumerate(all_rows, start=1):
+        cells = []
+        style = ' s="1"' if r_idx == 1 else ''
+        for c_idx, val in enumerate(row):
+            ref = f"{col_letter(c_idx)}{r_idx}"
+            if r_idx > 1 and isinstance(val, (int, float)):
+                cells.append(f'<c r="{ref}"><v>{val}</v></c>')
+            else:
+                cells.append(f'<c r="{ref}" t="inlineStr"{style}><is><t>{xml_esc(val)}</t></is></c>')
+        rows_xml.append(f'<row r="{r_idx}">{"".join(cells)}</row>')
+
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<cols>'
+        '<col min="1" max="1" width="7" customWidth="1"/>'
+        '<col min="2" max="2" width="26" customWidth="1"/>'
+        '<col min="3" max="3" width="54" customWidth="1"/>'
+        '<col min="4" max="4" width="10" customWidth="1"/>'
+        '<col min="5" max="5" width="12" customWidth="1"/>'
+        '<col min="6" max="6" width="20" customWidth="1"/>'
+        '<col min="7" max="7" width="32" customWidth="1"/>'
+        '<col min="8" max="8" width="38" customWidth="1"/>'
+        '</cols>'
+        f'<sheetData>{"".join(rows_xml)}</sheetData>'
+        '</worksheet>'
+    )
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="2"><font><sz val="10"/><name val="Calibri"/></font>'
+        '<font><b/><sz val="10"/><name val="Calibri"/></font></fonts>'
+        '<fills count="2"><fill><patternFill patternType="none"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF0FF"/></patternFill></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="1" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'
+        '</styleSheet>'
+    )
+    wb_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        f'<sheets><sheet name="{xml_esc(sheet_title[:31])}" sheetId="1" r:id="rId1"/></sheets>'
+        '</workbook>'
+    )
+    wb_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        '</Relationships>'
+    )
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '</Relationships>'
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        '</Types>'
+    )
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", content_types)
+        z.writestr("_rels/.rels", root_rels)
+        z.writestr("xl/workbook.xml", wb_xml)
+        z.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+        z.writestr("xl/styles.xml", styles_xml)
+        z.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+
+
+def cmd_export_smeta(payload_json_path: str, out_xlsx: str = ""):
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+    raw_rows = payload.get("rows", [])
+    mapped = [map_row_to_gesn(r) for r in raw_rows]
+    if out_xlsx:
+        headers = ["№", "Раздел ВОР", "Наименование работы / материала", "Ед. изм.", "Кол-во", "Группа ГЭСН", "Категория сметы", "Комментарий сметчику"]
+        data_rows = []
+        for idx, m in enumerate(mapped, start=1):
+            q = m["qty"]
+            try:
+                q_num = float(q)
+            except Exception:
+                q_num = q
+            data_rows.append([idx, m["section"], m["name"], m["unit"], q_num, m["gesnCode"], m["gesnGroup"], m["note"]])
+        write_simple_xlsx(out_xlsx, "ГРАНД-Смета ВОР", headers, data_rows)
+        return {"ok": True, "count": len(mapped), "reviewCount": sum(1 for m in mapped if m["needsReview"]), "size": Path(out_xlsx).stat().st_size}
+    return {"ok": True, "count": len(mapped), "reviewCount": sum(1 for m in mapped if m["needsReview"]), "items": mapped}
+
+
 def main():
     if len(sys.argv) < 2:
         print(json.dumps({"ok": False, "error": "Missing command"}))
@@ -756,6 +1000,8 @@ def main():
             out = cmd_generate_excel(sys.argv[2], sys.argv[3], sys.argv[4])
         elif cmd == "generate-word":
             out = cmd_generate_word(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else "all")
+        elif cmd == "export-smeta":
+            out = cmd_export_smeta(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
         elif cmd == "parse-filename":
             out = {"ok": True, "item": classify_archive_entry(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")}
         else:

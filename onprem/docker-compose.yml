@@ -1,0 +1,21 @@
+services:
+  prana-pto:
+    build:
+      context: ..
+      dockerfile: onprem/Dockerfile
+    container_name: prana-pto-onprem
+    restart: unless-stopped
+    ports:
+      - "8796:8796"
+    environment:
+      - PORT=8796
+      - HOST=0.0.0.0
+      - DATA_DIR=/data
+      - TEMPLATES_DIR=/templates
+      - PRANA_ONPREM=1
+      - CERT_ROOT=/mnt/fileserver/Сертификаты
+    volumes:
+      - ./data:/data
+      - ./templates:/templates:ro
+      # Подмонтируйте сетевую папку \\fileserver (только чтение!):
+      # - /mnt/fileserver:/mnt/fileserver:ro

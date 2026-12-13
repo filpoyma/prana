@@ -463,6 +463,88 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // === Level 3 API: Queue 4 (GRAND-Smeta Bridge) & On-Premise Bitrix24 Webhook ===
+    if (method === 'POST' && pathname === '/api/pilot/smeta-preview') {
+      const body = await readJsonBody(req, 512 * 1024);
+      const tmpIn = path.join(TMP_DIR, `sm_in_${process.pid}_${Date.now()}.json`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        const out = await runPilotEngine(['export-smeta', tmpIn]);
+        return sendJson(res, 200, out);
+      } finally {
+        await fsp.unlink(tmpIn).catch(() => {});
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/export-smeta') {
+      const body = await readJsonBody(req, 512 * 1024);
+      const tmpIn = path.join(TMP_DIR, `sm_in_${process.pid}_${Date.now()}.json`);
+      const tmpOut = path.join(TMP_DIR, `sm_out_${process.pid}_${Date.now()}.xlsx`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        await runPilotEngine(['export-smeta', tmpIn, tmpOut]);
+        const outBuf = await fsp.readFile(tmpOut);
+        const safeCode = String(body?.projectCode || '18_9_1').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_').slice(0, 40);
+        const fileName = `${safeCode}_ГРАНД_Смета_ВОР.xlsx`;
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Length': outBuf.length,
+          'Content-Disposition': `attachment; filename="GRAND_SMETA_VOR.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(outBuf);
+      } finally {
+        await Promise.allSettled([fsp.unlink(tmpIn), fsp.unlink(tmpOut)]);
+      }
+    }
+
+    if (pathname === '/api/integrations/bitrix24') {
+      const b24File = path.join(DATA_DIR, 'bitrix-tasks.json');
+      const readTasks = async () => {
+        try { return JSON.parse(await fsp.readFile(b24File, 'utf8')); }
+        catch { return { tasks: [], updatedAt: null }; }
+      };
+      if (method === 'GET') {
+        const data = await readTasks();
+        return sendJson(res, 200, {
+          ok: true,
+          webhookUrl: '/api/integrations/bitrix24',
+          configured: true,
+          mode: process.env.PRANA_ONPREM ? 'on-premise' : 'demo-ready',
+          ...data,
+        });
+      }
+      if (method === 'POST') {
+        const rawBuf = await readBuffer(req, 128 * 1024);
+        const rawStr = rawBuf.toString('utf8');
+        let body = {};
+        try {
+          body = JSON.parse(rawStr);
+        } catch {
+          body = Object.fromEntries(new URLSearchParams(rawStr));
+        }
+        const title = String(body.title || body['data[FIELDS_AFTER][TITLE]'] || 'Задача ПТО из Битрикс24').slice(0, 180);
+        const b24Id = String(body.taskId || body['data[FIELDS_AFTER][ID]'] || ('B24-' + Math.floor(100 + Math.random() * 900)));
+        const codeMatch = title.match(/(\d+\/\d+\/\d+(?:[_-]\d+)?)/);
+        const task = {
+          id: 'b24-' + crypto.randomUUID().slice(0, 8),
+          bitrixId: b24Id,
+          title,
+          objectCode: body.objectCode || (codeMatch ? codeMatch[1] : '18/9/1'),
+          folderPath: String(body.folderPath || 'Z:\\ПРОЕКТЫ - 2025 ГОД\\...\\v4 после СМР').slice(0, 260),
+          approvalDate: String(body.approvalDate || new Date().toISOString().slice(0, 10)),
+          status: String(body.status || 'new'),
+          receivedAt: new Date().toISOString(),
+        };
+        const storeTasks = await readTasks();
+        storeTasks.tasks.unshift(task);
+        storeTasks.tasks = storeTasks.tasks.slice(0, 30);
+        storeTasks.updatedAt = task.receivedAt;
+        await fsp.writeFile(b24File, JSON.stringify(storeTasks, null, 2), 'utf8');
+        return sendJson(res, 201, { ok: true, task, total: storeTasks.tasks.length });
+      }
+    }
+
     if (method === 'GET' && pathname === '/api/events') {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
@@ -677,6 +759,18 @@ const server = http.createServer(async (req, res) => {
         }
         return sendJson(res, 200, { ok: true });
       }
+    }
+
+    // Standalone static serving for On-Premise mode (works without Nginx!)
+    if ((method === 'GET' || method === 'HEAD') && (pathname === '/' || pathname === '/index.html')) {
+      const htmlBuf = await fsp.readFile(path.join(__dirname, 'index.html'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': htmlBuf.length, 'Cache-Control': 'no-cache' });
+      return res.end(method === 'HEAD' ? undefined : htmlBuf);
+    }
+    if ((method === 'GET' || method === 'HEAD') && pathname === '/robots.txt') {
+      const txt = 'User-agent: *\nDisallow: /\n';
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': Buffer.byteLength(txt) });
+      return res.end(method === 'HEAD' ? undefined : txt);
     }
 
     return sendJson(res, 404, { error: 'Not found' });

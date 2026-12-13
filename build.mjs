@@ -62,8 +62,15 @@ html = replaceExact(
 );
 html = replaceExact(
   html,
+  `<button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
+  `<button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>`,
+  'add smeta nav item'
+);
+html = replaceExact(
+  html,
   `<footer class="pto-footer"><span>Битрикс24, сетевые папки и Excel не подключены</span><span>Версия интерфейса 0.3</span></footer>`,
-  `<footer class="pto-footer"><span>ООО «ПРАНА» · эталон 18/9/1_25050350-ГСН (г. Маркс, ул. Дорожная, з/у 8) · синхронизация prana-org.pro</span><span>Версия 0.6</span></footer>`,
+  `<footer class="pto-footer"><span>ООО «ПРАНА» · Очереди 1–4 (ИТД, конструктор 125 вкл., ГРАНД-Смета, On-Premise Z:\\ + Битрикс24)</span><span>Версия 1.0</span></footer>`,
   'footer text'
 );
 
@@ -301,6 +308,12 @@ const studioCss = `
 #pto-prototype .pto-vor-table th{background:var(--pto-bg);color:var(--pto-muted);font-weight:600;position:sticky;top:0}
 #pto-prototype .pto-archive-controls{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 #pto-prototype .pto-arch-search{width:100%;padding:9px 12px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-surface);color:var(--pto-ink);font:inherit;font-size:13px}
+#pto-prototype .pto-tab-ctor{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px}
+#pto-prototype .pto-tab-toggle{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px;cursor:pointer}
+#pto-prototype .pto-tab-toggle input{accent-color:var(--pto-blue)}
+#pto-prototype .pto-gnb-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
+#pto-prototype .pto-gnb-row input[type=range]{flex:1;min-width:140px;accent-color:var(--pto-blue)}
+#pto-prototype .pto-code-box{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--pto-bg);border:1px solid var(--pto-line);font-family:var(--font-mono);font-size:11px;overflow-x:auto;white-space:pre}
 `;
 
 html = replaceExact(
