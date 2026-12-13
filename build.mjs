@@ -108,25 +108,25 @@ html = replaceExact(
   ` return x;\n}`,
   ` if(!Array.isArray(x.notes))x.notes=[];
  if(!Array.isArray(x.zones))x.zones=[];
- for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[];if(!Array.isArray(n.subprocesses))n.subprocesses=[]}
+ for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[];if(!Array.isArray(n.subprocesses))n.subprocesses=[];if(!Array.isArray(n.people))n.people=[]}
  return x;
 }`,
-  'loadDb normalize docs/notes/subprocesses/zones'
+  'loadDb normalize docs/notes/subprocesses/people/zones'
 );
 
 // 4. Add initial notes array on db
 html = replaceExact(
   html,
   `let db={schema:2,revision:'0.3',nodes:copy(baseNodes),edges:copy(baseEdges),groups:[],comments:[]};`,
-  `let db={schema:2,revision:'0.5',nodes:copy(baseNodes).map(n=>({...n,docs:[],subprocesses:[]})),edges:copy(baseEdges),groups:[],comments:[],notes:[]};`,
-  'init db notes/docs/subprocesses'
+  `let db={schema:2,revision:'0.5',nodes:copy(baseNodes).map(n=>({...n,docs:[],subprocesses:[],people:[]})),edges:copy(baseEdges),groups:[],comments:[],notes:[]};`,
+  'init db notes/docs/subprocesses/people'
 );
 
 // 5. Guard existing click capture / hover / pointer handlers from intercepting the new dock, stickies, or new tools
 html = replaceExact(
   html,
   `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.pto-notice,.rv-canvas-controls,.rv-inspector'))return;`,
-  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.pto-notice,.rv-canvas-controls,.rv-inspector,.rv-dock,.rv-sticky'))return;
+  `if(t.closest('.rv-toolbar,.rv-modal,.rv-pin-layer,#pto-modal,.pto-notice,.rv-canvas-controls,.rv-inspector,.rv-dock,.rv-sticky,.rv-focus-interactive'))return;
  if(['pan','add-node','sticky','attach','erase'].includes(mode))return;`,
   'capture click guard'
 );
@@ -139,11 +139,23 @@ html = replaceExact(
 html = replaceExact(
   html,
   `const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label'))return;`,
-  `const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label,.rv-dock,.rv-card-doc-badge,.rv-edge-handle,.rv-sub-check,.rv-sub-more'))return;
+  `const canvas=studio(),t=e.target;if(!canvas?.contains(t)||t.closest('.rv-canvas-controls,.rv-edge-label,.rv-dock,.rv-card-doc-badge,.rv-edge-handle,.rv-sub-check,.rv-sub-more,.rv-focus-interactive'))return;
  if(t.closest('.rv-sticky')&&mode!=='pan'&&mode!=='erase')return;
  if(['add-node','sticky','attach','erase'].includes(mode))return;
  if(mode==='pan'){gesture={kind:'pan',startX:e.clientX,startY:e.clientY,camera:{...camera},moved:false};canvas.classList.add('rv-panning');app.setPointerCapture(e.pointerId);return}`,
   'pointerdown dock/pan/modes guard'
+);
+html = replaceExact(
+  html,
+  `if(!e.target.closest('#rv-map')||e.target.closest('.rv-inspector')||!modalLayer.hidden)return;`,
+  `if(!e.target.closest('#rv-map')||e.target.closest('.rv-inspector,.rv-focus-body')||!modalLayer.hidden)return;`,
+  'wheel focus body scroll guard'
+);
+html = replaceExact(
+  html,
+  `if(g.kind==='pan'){db.viewport={...camera};persist();return}`,
+  `if(g.kind==='pan'){if(!g.moved&&typeof clearFocusCard==='function'&&focusedNodeId){clearFocusCard();return}db.viewport={...camera};persist();return}`,
+  'empty canvas click clears focus card'
 );
 html = replaceExact(
   html,
@@ -381,6 +393,79 @@ const studioCss = `
 #pto-prototype .rv-map-quick-pills{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 #pto-prototype .rv-map-pill{padding:5px 9px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-muted);font-size:11px;font-weight:500;cursor:pointer}
 #pto-prototype .rv-map-pill.is-active{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 40%,transparent);color:var(--pto-blue);font-weight:600}
+
+/* === v1.3 Fisheye Focus-in-Place Card Expansion, People & Semantic Card Colors === */
+#pto-prototype .rv-map-node{--nc:#2563eb;border-top:4px solid var(--nc);background:color-mix(in srgb,var(--nc) 4.5%,var(--pto-surface));transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .22s ease,box-shadow .22s ease,width .22s ease,border-color .2s ease}
+#pto-prototype .rv-map-node[data-color=blue]{--nc:#2563eb}
+#pto-prototype .rv-map-node[data-color=amber]{--nc:#d97706}
+#pto-prototype .rv-map-node[data-color=purple]{--nc:#7c3aed}
+#pto-prototype .rv-map-node[data-color=green]{--nc:#16a34a}
+#pto-prototype .rv-map-node[data-color=teal]{--nc:#0d9488}
+#pto-prototype .rv-map-node[data-color=rose]{--nc:#e11d48}
+#pto-prototype .rv-map-node[data-color=slate]{--nc:#475569}
+#pto-prototype .rv-map-node:not(.rv-focused){border-color:color-mix(in srgb,var(--nc) 24%,var(--pto-line));border-top-color:var(--nc)}
+#pto-prototype .rv-map-node .rv-port{border-color:var(--nc)}
+
+/* Compact summary pills on collapsed cards (People · Processes · Docs) */
+#pto-prototype .rv-card-meta-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0 11px 8px}
+#pto-prototype .rv-meta-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:600;background:color-mix(in srgb,var(--nc) 10%,var(--pto-bg));color:var(--pto-ink);border:1px solid color-mix(in srgb,var(--nc) 22%,var(--pto-line))}
+#pto-prototype .rv-meta-chip svg{width:11px;height:11px;color:var(--nc)}
+
+/* Fisheye Focus-in-Place: clicked card becomes large & clear; all other cards shrink & stay visible */
+#pto-prototype .rv-canvas.rv-has-focus .rv-map-node:not(.rv-focused){transform:scale(0.76);opacity:0.74;filter:saturate(0.85);cursor:pointer}
+#pto-prototype .rv-canvas.rv-has-focus .rv-map-node:not(.rv-focused):hover{transform:scale(0.84);opacity:0.96;z-index:8;box-shadow:0 8px 22px #101d331f}
+#pto-prototype .rv-canvas.rv-has-focus .rv-zone{opacity:0.65;transition:opacity .2s ease}
+#pto-prototype .rv-canvas.rv-has-focus .rv-sticky{opacity:0.55;transform:scale(0.82);transition:transform .22s ease,opacity .2s ease}
+
+#pto-prototype .rv-map-node.rv-focused{width:410px;z-index:30;border:2px solid var(--nc);border-top-width:5px;background:var(--pto-surface);box-shadow:0 24px 64px #0c172b38,0 0 0 4px color-mix(in srgb,var(--nc) 16%,transparent);cursor:default;user-select:text}
+#pto-prototype .rv-focus-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid var(--pto-line);background:color-mix(in srgb,var(--nc) 9%,var(--pto-surface));cursor:grab;user-select:none}
+#pto-prototype .rv-color-swatches{display:flex;align-items:center;gap:5px}
+#pto-prototype .rv-color-dot{width:14px;height:14px;min-height:14px;border-radius:50%;padding:0;border:2px solid #ffffff;box-shadow:0 0 0 1px #0003;cursor:pointer;transition:transform .12s ease}
+#pto-prototype .rv-color-dot:hover{transform:scale(1.2)}
+#pto-prototype .rv-color-dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--pto-ink);transform:scale(1.15)}
+#pto-prototype .rv-color-dot[data-c=blue]{background:#2563eb}
+#pto-prototype .rv-color-dot[data-c=amber]{background:#d97706}
+#pto-prototype .rv-color-dot[data-c=purple]{background:#7c3aed}
+#pto-prototype .rv-color-dot[data-c=green]{background:#16a34a}
+#pto-prototype .rv-color-dot[data-c=teal]{background:#0d9488}
+#pto-prototype .rv-color-dot[data-c=rose]{background:#e11d48}
+#pto-prototype .rv-color-dot[data-c=slate]{background:#475569}
+
+#pto-prototype .rv-focus-head-actions{display:flex;align-items:center;gap:4px}
+#pto-prototype .rv-focus-btn{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-surface);color:var(--pto-ink);font-size:11px;font-weight:500;cursor:pointer}
+#pto-prototype .rv-focus-btn:hover{border-color:var(--nc);color:var(--nc)}
+#pto-prototype .rv-focus-close{width:24px;padding:0;justify-content:center;font-size:15px;line-height:1}
+
+#pto-prototype .rv-focus-body{padding:11px 13px 13px;max-height:390px;overflow-y:auto;display:flex;flex-direction:column;gap:11px;overscroll-behavior:contain}
+#pto-prototype .rv-focus-title{margin:0;font-size:15px;font-weight:700;color:var(--pto-ink);line-height:1.25}
+#pto-prototype .rv-focus-desc{font-size:12px;color:var(--pto-muted);line-height:1.4;margin-top:3px}
+#pto-prototype .rv-focus-io{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
+#pto-prototype .rv-focus-io-box{padding:6px 8px;border-radius:7px;background:var(--pto-bg);border:1px solid var(--pto-line);font-size:10.5px;line-height:1.35;color:var(--pto-ink)}
+#pto-prototype .rv-focus-io-box b{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--pto-muted);margin-bottom:2px}
+
+#pto-prototype .rv-focus-sec{border:1px solid var(--pto-line);border-radius:9px;padding:8px 10px;background:color-mix(in srgb,var(--pto-bg) 72%,var(--pto-surface))}
+#pto-prototype .rv-focus-sec-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;font-size:11px;font-weight:700;color:var(--pto-ink)}
+#pto-prototype .rv-focus-sec-head span{display:inline-flex;align-items:center;gap:5px}
+#pto-prototype .rv-focus-sec-head svg{width:13px;height:13px;color:var(--nc)}
+
+#pto-prototype .rv-people-list{display:flex;flex-wrap:wrap;gap:6px}
+#pto-prototype .rv-person-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 7px 4px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--nc) 28%,var(--pto-line));background:var(--pto-surface);font-size:11px;max-width:100%}
+#pto-prototype .rv-person-ava{width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--nc) 18%,var(--pto-bg));color:var(--nc);font-size:9.5px;font-weight:700;display:grid;place-items:center;flex-shrink:0}
+#pto-prototype .rv-person-info{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+#pto-prototype .rv-person-info strong{font-size:11px;font-weight:600;color:var(--pto-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:155px}
+#pto-prototype .rv-person-info small{font-size:9.5px;color:var(--pto-muted);margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:155px}
+#pto-prototype .rv-person-del{border:0;background:transparent;color:var(--pto-muted);cursor:pointer;width:16px;height:16px;min-height:16px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:12px}
+#pto-prototype .rv-person-del:hover{background:var(--pto-red-fill);color:var(--pto-red)}
+
+#pto-prototype .rv-inline-add{display:flex;gap:5px;margin-top:7px}
+#pto-prototype .rv-inline-add input{flex:1;min-width:0;padding:5px 8px;font-size:11px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-surface);color:var(--pto-ink)}
+#pto-prototype .rv-inline-add button{flex-shrink:0;padding:4px 9px;min-height:26px;font-size:11px}
+#pto-prototype .rv-focus-sublist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+#pto-prototype .rv-focus-subitem{display:flex;align-items:center;gap:7px;font-size:11.5px;line-height:1.35}
+#pto-prototype .rv-focus-subitem[data-done=true] span{text-decoration:line-through;color:var(--pto-muted)}
+#pto-prototype .rv-focus-subitem-del{margin-left:auto;border:0;background:transparent;color:var(--pto-muted);cursor:pointer;width:18px;height:18px;min-height:18px;padding:0;border-radius:4px;font-size:12px}
+#pto-prototype .rv-focus-subitem-del:hover{background:var(--pto-red-fill);color:var(--pto-red)}
+#pto-prototype .rv-focus-empty{font-size:11px;color:var(--pto-muted)}
 `;
 
 html = replaceExact(
@@ -398,6 +483,7 @@ const studioJs = `
 // === v0.5 Studio Enhancement: Tool Rail, Card Subprocesses, Card Documents, Multi-Maps & Instant SSE Sync ===
 let serverRev = 0, serverLoaded = false, syncState = 'loading', saveTimer = null, saveInFlight = false, pendingSave = false;
 let attachTargetNodeId = null, uploadingNodeId = null, spacePanPrevMode = null, stickyGesture = null;
+let focusedNodeId = null;
 let sseConnected = false, sseSource = null, pendingRemotePull = false, pullingRemote = false;
 const clientId = uid('tab');
 const urlMapParam = new URLSearchParams(location.search).get('map');
@@ -461,6 +547,7 @@ function ensureLayoutV4(){
   for(const n of [...db.nodes, ...db.groups]){
     if(!Array.isArray(n.docs)) n.docs = [];
     if(!Array.isArray(n.subprocesses)) n.subprocesses = [];
+    if(!Array.isArray(n.people)) n.people = [];
   }
 }
 
@@ -617,6 +704,7 @@ async function switchMap(nextMapId){
   }
   currentMapId = nextMapId;
   syncUrlMapParam(currentMapId);
+  focusedNodeId = null;
   inspector = null;
   selection = [];
   undoStack = [];
@@ -897,36 +985,244 @@ function mapBarHtml(){
   </div>\`;
 }
 
+const nodeColorsList = [
+  ['blue', 'Синий (Проектирование / Вход)'],
+  ['amber', 'Янтарный (СМР / Сроки)'],
+  ['purple', 'Фиолетовый (Смета / Проверка)'],
+  ['green', 'Зелёный (ИТД / Готово)'],
+  ['teal', 'Бирюзовый (Документы / Сборка)'],
+  ['rose', 'Коралловый (Подпись / Заказчик)'],
+  ['slate', 'Графит (Базовый)'],
+];
+const validNodeColors = new Set(nodeColorsList.map(([c]) => c));
+
+function resolveNodeColor(n, idx = 0){
+  if(n?.color && validNodeColors.has(n.color)) return n.color;
+  const byQueue = { q5: 'blue', q3: 'amber', q4: 'purple', q1: 'green', q2: 'teal', manual: 'rose', q0: 'slate' };
+  if(n?.queue && byQueue[n.queue]) return byQueue[n.queue];
+  const palette = ['blue', 'teal', 'amber', 'purple', 'green', 'rose'];
+  return palette[Math.abs(idx) % palette.length];
+}
+
+function initialsOf(name){
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return '??';
+  if(parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function effectivePeople(n){
+  const list = Array.isArray(n.people) ? n.people : [];
+  if(list.length) return list;
+  const raw = String(n.owner || '').trim();
+  if(!raw || raw === 'Ответственный не указан') return [];
+  return raw.split(/[·,;]+/).map(s => s.trim()).filter(Boolean).map((name, i) => ({
+    id: 'legacy-' + i,
+    name,
+    role: 'Ответственный',
+    legacy: true,
+  }));
+}
+
+function syncOwnerFromPeople(n){
+  if(Array.isArray(n.people) && n.people.length){
+    n.owner = n.people.map(p => p.name).join(' · ');
+  }
+}
+
+function cardMetaBarHtml(n){
+  const ppl = effectivePeople(n);
+  const subs = Array.isArray(n.subprocesses) ? n.subprocesses : [];
+  const doneSubs = subs.filter(s => s.done).length;
+  const docs = Array.isArray(n.docs) ? n.docs : [];
+  return \`<div class="rv-card-meta-bar">
+    <span class="rv-meta-chip" title="Люди в карточке"><i data-lucide="users" aria-hidden="true"></i>\${ppl.length}</span>
+    <span class="rv-meta-chip" title="Процессы внутри карточки"><i data-lucide="list-checks" aria-hidden="true"></i>\${subs.length ? doneSubs + '/' + subs.length : '0'}</span>
+    <span class="rv-meta-chip" title="Документы карточки"><i data-lucide="file-text" aria-hidden="true"></i>\${docs.length}</span>
+  </div>\`;
+}
+
+function focusedCardInnerHtml(n, color){
+  const ppl = effectivePeople(n);
+  const subs = Array.isArray(n.subprocesses) ? n.subprocesses : [];
+  const doneSubs = subs.filter(s => s.done).length;
+  const docs = Array.isArray(n.docs) ? n.docs : [];
+  const isBusy = uploadingNodeId === n.id;
+  const swatchesHtml = nodeColorsList.map(([c, lbl]) =>
+    \`<button type="button" class="rv-color-dot" data-c="\${c}" data-rv-set-color="\${n.id}:\${c}" aria-pressed="\${color === c}" title="\${lbl}" aria-label="\${lbl}"></button>\`
+  ).join('');
+  return \`<div class="rv-focus-head">
+      <div class="rv-color-swatches rv-focus-interactive" aria-label="Цвет карточки">\${swatchesHtml}</div>
+      <div class="rv-focus-head-actions rv-focus-interactive">
+        <button type="button" class="rv-focus-btn cursor-interaction" data-rv-open-inspector="\${n.id}" title="Редактировать все поля карточки">✎ Поля</button>
+        <button type="button" class="rv-focus-btn rv-focus-close cursor-interaction" data-rv-focus-close="1" title="Свернуть (Esc)" aria-label="Свернуть карточку">×</button>
+      </div>
+    </div>
+    <div class="rv-focus-body rv-focus-interactive">
+      <div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+          <span class="rv-state" data-truth="\${n.truth}">\${truths[n.truth]}</span>
+          \${n.queue && queueLabels[n.queue] ? \`<span class="rv-queue-pill" data-q="\${esc(n.queue)}">\${esc(queueLabels[n.queue])}</span>\` : ''}
+        </div>
+        <h3 class="rv-focus-title">\${esc(n.title)}</h3>
+        \${n.description || n.sub ? \`<div class="rv-focus-desc">\${esc(n.description || n.sub)}</div>\` : ''}
+        \${n.input || n.output ? \`<div class="rv-focus-io">
+          <div class="rv-focus-io-box"><b>На входе</b>\${esc(n.input || '—')}</div>
+          <div class="rv-focus-io-box"><b>На выходе</b>\${esc(n.output || '—')}</div>
+        </div>\` : ''}
+      </div>
+
+      <section class="rv-focus-sec">
+        <div class="rv-focus-sec-head"><span><i data-lucide="users" aria-hidden="true"></i>Люди (\${ppl.length})</span></div>
+        \${ppl.length ? \`<div class="rv-people-list">\${ppl.map(p => \`<span class="rv-person-chip">
+          <span class="rv-person-ava">\${esc(initialsOf(p.name))}</span>
+          <span class="rv-person-info"><strong>\${esc(p.name)}</strong><small>\${esc(p.role || 'Участник')}</small></span>
+          \${p.legacy ? '' : \`<button type="button" class="rv-person-del" data-rv-action="delete-person" data-node-id="\${n.id}" data-person-id="\${p.id}" title="Убрать" aria-label="Убрать \${esc(p.name)}">×</button>\`}
+        </span>\`).join('')}</div>\` : '<div class="rv-focus-empty">Участники пока не назначены</div>'}
+        <div class="rv-inline-add">
+          <input type="text" id="rv-person-name-\${n.id}" maxlength="80" placeholder="Имя / ФИО…">
+          <input type="text" id="rv-person-role-\${n.id}" maxlength="60" placeholder="Роль (ПТО, ГИП…)">
+          <button type="button" class="pto-button cursor-interaction" data-rv-action="add-person" data-id="\${n.id}">＋</button>
+        </div>
+      </section>
+
+      <section class="rv-focus-sec">
+        <div class="rv-focus-sec-head"><span><i data-lucide="list-checks" aria-hidden="true"></i>Процессы (\${subs.length ? doneSubs + '/' + subs.length : '0'})</span></div>
+        \${subs.length ? \`<ul class="rv-focus-sublist">\${subs.map(s => \`<li class="rv-focus-subitem" data-done="\${!!s.done}">
+          <button type="button" class="rv-sub-check" data-rv-sub-toggle="\${n.id}:\${s.id}" aria-pressed="\${!!s.done}" aria-label="\${esc(s.title)}">\${s.done ? '✓' : ''}</button>
+          <span>\${esc(s.title)}</span>
+          <button type="button" class="rv-focus-subitem-del" data-rv-action="delete-sub" data-node-id="\${n.id}" data-sub-id="\${s.id}" title="Удалить шаг" aria-label="Удалить шаг">×</button>
+        </li>\`).join('')}</ul>\` : '<div class="rv-focus-empty">Шаги внутри карточки пока не добавлены</div>'}
+        <div class="rv-inline-add">
+          <input type="text" id="rv-focus-sub-new-\${n.id}" maxlength="160" placeholder="Добавить процесс / шаг…">
+          <button type="button" class="pto-button cursor-interaction" data-rv-action="add-sub-focus" data-id="\${n.id}">＋</button>
+        </div>
+      </section>
+
+      <section class="rv-focus-sec">
+        <div class="rv-focus-sec-head">
+          <span><i data-lucide="file-text" aria-hidden="true"></i>Документы (\${docs.length})</span>
+          <button type="button" class="rv-focus-btn cursor-interaction" data-rv-action="upload-doc-trigger" data-id="\${n.id}" \${isBusy ? 'disabled' : ''}>\${isBusy ? 'Загрузка…' : '＋ Загрузить'}</button>
+        </div>
+        \${docs.length ? \`<div class="rv-doc-list" style="margin-top:0">\${docs.map(d => \`<div class="rv-doc-item">
+          <span class="rv-doc-ext">\${esc(fileExt(d.name))}</span>
+          <div class="rv-doc-info">
+            <a class="rv-doc-name" href="\${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="\${esc(d.name)}">\${esc(d.name)}</a>
+            <span class="rv-doc-meta">\${esc(fmtBytes(d.size))}</span>
+          </div>
+          <div class="rv-doc-actions">
+            <a class="rv-doc-icon-btn" href="\${esc(d.url)}?download=1" download="\${esc(d.name)}" title="Скачать"><i data-lucide="download" aria-hidden="true"></i></a>
+            <button type="button" class="rv-doc-icon-btn rv-delete" data-rv-action="delete-doc" data-node-id="\${n.id}" data-doc-id="\${d.id}" title="Удалить"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+          </div>
+        </div>\`).join('')}</div>\` : '<div class="rv-focus-empty">Файлы не прикреплены — нажмите «＋ Загрузить» или перетащите на карточку</div>'}
+      </section>
+    </div>\`;
+}
+
+function positionFocusedCard(){
+  const canvas = studio();
+  if(!canvas || !focusedNodeId) return;
+  const el = canvas.querySelector(\`[data-rv-node="\${focusedNodeId}"]\`);
+  const n = nodeBy(focusedNodeId);
+  if(!el || !n) return;
+  const z = camera.z || 1;
+  const W = canvas.clientWidth;
+  const H = canvas.clientHeight;
+  const baseW = 410;
+  const desiredScreenW = Math.min(430, Math.max(300, W - 110));
+  const boost = Math.max(0.95, Math.min(2.2, (desiredScreenW / baseW) / Math.max(0.35, z)));
+  const visW = baseW * z * boost;
+  const naturalH = el.offsetHeight || 360;
+  const visH = Math.min(H - 80, naturalH * z * boost);
+
+  const sx = camera.x + n.x * z;
+  const sy = camera.y + n.y * z;
+  const cx = sx + (218 * z) / 2;
+  const cy = sy + (176 * z) / 2;
+
+  const leftPad = W > 750 ? 74 : 14;
+  const leftScreen = Math.max(leftPad, Math.min(W - visW - 18, cx - visW / 2));
+  const topScreen = Math.max(14, Math.min(H - visH - 56, cy - visH / 2));
+
+  const dxWorld = (leftScreen - sx) / z;
+  const dyWorld = (topScreen - sy) / z;
+  el.style.transformOrigin = '0 0';
+  el.style.transform = \`translate(\${dxWorld.toFixed(1)}px, \${dyWorld.toFixed(1)}px) scale(\${boost.toFixed(3)})\`;
+}
+
+function focusCard(id){
+  if(!nodeBy(id)) return;
+  const wasFocused = focusedNodeId === id;
+  focusedNodeId = id;
+  inspector = null;
+  mode = 'work';
+  app.ptoNavigate('logic');
+  requestAnimationFrame(() => {
+    if(!wasFocused) fitMap(true);
+    positionFocusedCard();
+    drawMap();
+    setTimeout(() => { positionFocusedCard(); drawMap(); }, 260);
+  });
+}
+
+function clearFocusCard(){
+  if(!focusedNodeId) return;
+  focusedNodeId = null;
+  app.ptoNavigate('logic');
+  requestAnimationFrame(() => {
+    drawMap();
+    setTimeout(() => drawMap(), 260);
+  });
+}
+
+const _origNodeDetails = nodeDetails;
+function openNodeInspector(id){
+  focusedNodeId = null;
+  _origNodeDetails(id);
+}
+nodeDetails = function(id){
+  if(!nodeBy(id)) return;
+  focusCard(id);
+};
+
 mapView = function(){
   ensureLayoutV4();
   const selected = selection.map(x => x.id);
-  return \`<div class="rv-map-header"><div><div class="pto-eyebrow">РАБОЧАЯ КАРТА КОМПАНИИ</div><h1>Карта процесса</h1><p>Выберите инструмент на панели слева, двигайте карточки, добавляйте внутренние процессы и документы.</p></div>\${btn('＋ Добавить процесс','new-node','primary')}</div>
+  const hasFocus = !!(focusedNodeId && nodeBy(focusedNodeId));
+  if(focusedNodeId && !hasFocus) focusedNodeId = null;
+  return \`<div class="rv-map-header"><div><div class="pto-eyebrow">РАБОЧАЯ КАРТА КОМПАНИИ</div><h1>Карта процесса</h1><p>Нажмите на любую карточку — она раскроется с людьми, процессами и документами, а остальные карточки останутся на виду.</p></div>\${btn('＋ Добавить процесс','new-node','primary')}</div>
   \${mapBarHtml()}
   <div class="rv-studio">
-    <div id="rv-map" class="rv-canvas" data-tool="\${mode}" aria-label="Редактор карты процесса">
+    <div id="rv-map" class="rv-canvas \${hasFocus ? 'rv-has-focus' : ''}" data-tool="\${mode}" aria-label="Редактор карты процесса">
       \${dockHtml()}
       <svg class="rv-map-links" role="img" aria-label="Направленные связи процессов"></svg>
       <div class="rv-world">
         \${zonesHtml()}
-        \${visibleNodes().map(n => {
+        \${visibleNodes().map((n, idx) => {
           const pos = selected.indexOf(n.id);
           const count = db.comments.filter(c => c.anchor.nodeId === n.id).length;
-          return \`<article class="rv-map-node \${n.members ? 'rv-group' : ''} \${pos >= 0 || inspector?.id === n.id ? 'rv-selected' : ''}" data-rv-node="\${n.id}" style="left:\${n.x}px;top:\${n.y}px" aria-label="\${esc(n.title)}">
+          const color = resolveNodeColor(n, idx);
+          const isFocused = n.id === focusedNodeId;
+          const ppl = effectivePeople(n);
+          const ownerText = ppl.length ? ppl.map(p => p.name).slice(0, 2).join(', ') + (ppl.length > 2 ? ' +' + (ppl.length - 2) : '') : 'Ответственный не указан';
+          return \`<article class="rv-map-node \${n.members ? 'rv-group' : ''} \${isFocused ? 'rv-focused' : ''} \${pos >= 0 || inspector?.id === n.id ? 'rv-selected' : ''}" data-rv-node="\${n.id}" data-color="\${color}" style="left:\${n.x}px;top:\${n.y}px" aria-label="\${esc(n.title)}">
+            \${isFocused ? focusedCardInnerHtml(n, color) : \`
             <div class="rv-card-top">
               <span class="rv-state" data-truth="\${n.truth}">\${truths[n.truth]}</span>
               <div class="rv-card-top-right">\${docBadgeHtml(n)}<span class="rv-grip" aria-hidden="true">⋮⋮</span></div>
             </div>
             \${queueBadgeHtml(n)}
-            <button type="button" class="rv-card-body cursor-interaction" data-rv-open="\${n.id}" aria-label="Редактировать: \${esc(n.title)}">
+            <button type="button" class="rv-card-body cursor-interaction" data-rv-open="\${n.id}" aria-label="Открыть: \${esc(n.title)}">
               <strong>\${esc(n.title)}</strong>
               <small>\${esc(n.description || n.sub || 'Добавьте описание процесса')}</small>
             </button>
+            \${cardMetaBarHtml(n)}
             \${cardSublistHtml(n)}
             \${n.members ? \`<div class="rv-node-members">\${n.members.map(id => \`<span>\${esc(label(id))}</span>\`).join('')}</div>\` : ''}
             <div class="rv-card-bottom">
-              <span>\${esc(n.owner || 'Ответственный не указан')}</span>
+              <span>\${esc(ownerText)}</span>
               <button type="button" class="rv-card-comment cursor-interaction" data-rv-action="comment-node" data-id="\${n.id}" aria-label="Комментарий: \${esc(n.title)}">\${count ? 'Пометки ' + count : 'Пометка'}</button>
-            </div>
+            </div>\`}
             \${['left','right','top','bottom'].map(side => \`<button type="button" class="rv-port cursor-interaction" data-rv-port="\${n.id}" data-side="\${side}" aria-label="Начать связь: \${esc(n.title)}, \${{left:'слева',right:'справа',top:'сверху',bottom:'снизу'}[side]}"></button>\`).join('')}
             \${pos >= 0 ? \`<span class="rv-pick-order">\${pos + 1}</span>\` : ''}
           </article>\`;
@@ -940,10 +1236,10 @@ mapView = function(){
     <aside class="rv-inspector" \${inspector ? '' : 'hidden'} aria-label="Свойства выбранного элемента">\${inspector ? inspectorContent() : ''}</aside>
     <div class="rv-map-foot">
       <div class="rv-status-legend">\${Object.entries(truths).map(([v,t]) => \`<span class="rv-state" data-truth="\${v}">\${t}</span>\`).join('')}</div>
-      <span>Панель слева: инструменты (V, H, N, S, L, G, C, D, X) · Колесо: масштаб</span>
+      <span>Клик по карточке: раскрыть людей, процессы и документы · Пустое поле / Esc: свернуть</span>
     </div>
   </div>
-  <div class="rv-local-note">Карта, список процессов внутри карточек, стикеры, комментарии и документы синхронизируются с сервером prana-org.pro в реальном времени.</div>\`;
+  <div class="rv-local-note">Карта, цвета карточек, люди, подпроцессы, стикеры и документы синхронизируются с сервером prana-org.pro в реальном времени.</div>\`;
 };
 app.ptoRenderLogic = mapView;
 
@@ -1010,6 +1306,7 @@ inspectorContent = function(){
     \${editorInput('Ответственный','rv-edit-owner',n.owner)}
     <label class="rv-field">Что известно о процессе<select id="rv-edit-truth">\${Object.entries(truths).map(([v,t])=>\`<option value="\${v}" \${v===(n.truth||'proposal')?'selected':''}>\${t}</option>\`).join('')}</select></label>
     <label class="rv-field">Очередь автоматизации<select id="rv-edit-queue">\${Object.entries(queueLabels).map(([v,t])=>\`<option value="\${v}" \${v===(n.queue||'')?'selected':''}>\${t}</option>\`).join('')}</select></label>
+    <label class="rv-field">Цвет карточки<select id="rv-edit-color">\${nodeColorsList.map(([c,t])=>\`<option value="\${c}" \${c===resolveNodeColor(n,0)?'selected':''}>\${t}</option>\`).join('')}</select></label>
     \${n.members ? \`<div class="rv-members">\${n.members.map(id=>\`<span>\${esc(label(id))}</span>\`).join('')}</div><label class="rv-group-rule"><input type="checkbox" id="rv-edit-wait" \${n.waitAll?'checked':''}>Все процессы внутри должны завершиться перед продолжением</label>\` : ''}
     \${subsInspectorHtml(n)}
     \${docsInspectorHtml(n)}
@@ -1053,9 +1350,19 @@ function preserveOpenInspectorInputs(nodeId){
 const _origSaveNode = saveNode;
 saveNode = function(){
   const queueVal = app.querySelector('#rv-edit-queue')?.value ?? '';
+  const colorVal = app.querySelector('#rv-edit-color')?.value ?? '';
   const target = inspector?.kind === 'new' ? inspector.draft : nodeBy(inspector?.id);
-  if(target) target.queue = queueVal;
+  if(target){
+    target.queue = queueVal;
+    if(colorVal && validNodeColors.has(colorVal)) target.color = colorVal;
+  }
   _origSaveNode();
+};
+
+const _origApplyCamera = applyCamera;
+applyCamera = function(){
+  _origApplyCamera();
+  if(focusedNodeId) positionFocusedCard();
 };
 
 fitMap = function(initial = false){
@@ -1069,12 +1376,16 @@ fitMap = function(initial = false){
     return applyCamera();
   }
   const boxes = [
-    ...ns.map(n => ({
-      x1: n.x,
-      y1: n.y,
-      x2: n.x + (canvas.querySelector('[data-rv-node="' + n.id + '"]')?.offsetWidth || (n.members ? 242 : 218)),
-      y2: n.y + (canvas.querySelector('[data-rv-node="' + n.id + '"]')?.offsetHeight || 176),
-    })),
+    ...ns.map(n => {
+      const el = canvas.querySelector('[data-rv-node="' + n.id + '"]');
+      const useNom = n.id === focusedNodeId;
+      return {
+        x1: n.x,
+        y1: n.y,
+        x2: n.x + (useNom ? (n.members ? 242 : 218) : (el?.offsetWidth || (n.members ? 242 : 218))),
+        y2: n.y + (useNom ? 186 : (el?.offsetHeight || 176)),
+      };
+    }),
     ...zs.map(z => ({ x1: z.x, y1: z.y, x2: z.x + z.w, y2: z.y + z.h })),
   ];
   const minX = Math.min(...boxes.map(b => b.x1));
@@ -1703,10 +2014,107 @@ app.addEventListener('click', e => {
   const pill = e.target.closest('[data-rv-switch-map]');
   if(pill){
     switchMap(pill.dataset.rvSwitchMap);
+    return;
+  }
+  if(e.target.closest('[data-rv-focus-close]')){
+    e.preventDefault();
+    e.stopPropagation();
+    clearFocusCard();
+    return;
+  }
+  const openInsp = e.target.closest('[data-rv-open-inspector]');
+  if(openInsp){
+    e.preventDefault();
+    e.stopPropagation();
+    openNodeInspector(openInsp.dataset.rvOpenInspector);
+    return;
+  }
+  const colBtn = e.target.closest('[data-rv-set-color]');
+  if(colBtn){
+    e.preventDefault();
+    e.stopPropagation();
+    const [nodeId, color] = colBtn.dataset.rvSetColor.split(':');
+    const n = nodeBy(nodeId);
+    if(n && validNodeColors.has(color)){
+      history();
+      n.color = color;
+      repaint();
+      requestAnimationFrame(() => { positionFocusedCard(); drawMap(); });
+    }
+    return;
+  }
+  const actBtn = e.target.closest('[data-rv-action]');
+  if(actBtn){
+    const a = actBtn.dataset.rvAction;
+    if(a === 'add-person'){
+      e.preventDefault();
+      e.stopPropagation();
+      const nodeId = actBtn.dataset.id;
+      const n = nodeBy(nodeId);
+      const nameEl = app.querySelector('#rv-person-name-' + nodeId);
+      const roleEl = app.querySelector('#rv-person-role-' + nodeId);
+      const name = String(nameEl?.value || '').trim();
+      const role = String(roleEl?.value || '').trim() || 'Участник';
+      if(!n || !name){ nameEl?.focus(); return; }
+      history();
+      if(!Array.isArray(n.people)) n.people = [];
+      n.people.push({ id: uid('ppl'), name, role });
+      syncOwnerFromPeople(n);
+      repaint();
+      requestAnimationFrame(() => { positionFocusedCard(); drawMap(); app.querySelector('#rv-person-name-' + nodeId)?.focus(); });
+      return;
+    }
+    if(a === 'delete-person'){
+      e.preventDefault();
+      e.stopPropagation();
+      const n = nodeBy(actBtn.dataset.nodeId);
+      const pid = actBtn.dataset.personId;
+      if(n && Array.isArray(n.people)){
+        history();
+        n.people = n.people.filter(p => p.id !== pid);
+        if(n.people.length) syncOwnerFromPeople(n);
+        else n.owner = '';
+        repaint();
+        requestAnimationFrame(() => { positionFocusedCard(); drawMap(); });
+      }
+      return;
+    }
+    if(a === 'add-sub-focus'){
+      e.preventDefault();
+      e.stopPropagation();
+      const nodeId = actBtn.dataset.id;
+      const n = nodeBy(nodeId);
+      const inp = app.querySelector('#rv-focus-sub-new-' + nodeId);
+      const title = String(inp?.value || '').trim();
+      if(!n || !title){ inp?.focus(); return; }
+      history();
+      if(!Array.isArray(n.subprocesses)) n.subprocesses = [];
+      n.subprocesses.push({ id: uid('sub'), title, done: false });
+      repaint();
+      requestAnimationFrame(() => { positionFocusedCard(); drawMap(); app.querySelector('#rv-focus-sub-new-' + nodeId)?.focus(); });
+      return;
+    }
   }
 });
 
 app.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && focusedNodeId && modalLayer.hidden){
+    e.preventDefault();
+    clearFocusCard();
+    return;
+  }
+  if(e.key === 'Enter' && e.target.id?.startsWith('rv-person-')){
+    e.preventDefault();
+    const nodeId = e.target.id.replace(/^rv-person-(name|role)-/, '');
+    app.querySelector(\`[data-rv-action="add-person"][data-id="\${nodeId}"]\`)?.click();
+    return;
+  }
+  if(e.key === 'Enter' && e.target.id?.startsWith('rv-focus-sub-new-')){
+    e.preventDefault();
+    const nodeId = e.target.id.replace('rv-focus-sub-new-', '');
+    app.querySelector(\`[data-rv-action="add-sub-focus"][data-id="\${nodeId}"]\`)?.click();
+    return;
+  }
   if(e.key === 'Enter' && e.target.id === 'rv-sub-new'){
     e.preventDefault();
     const addBtn = app.querySelector('[data-rv-action="add-sub"]');
@@ -2277,6 +2685,12 @@ app.addEventListener('pto:render', () => {
     syncDockState();
     initDockRovingTabindex();
     refreshIcons();
+    if(focusedNodeId){
+      requestAnimationFrame(() => {
+        positionFocusedCard();
+        drawMap();
+      });
+    }
   }
 });
 `;
