@@ -986,6 +986,175 @@ def cmd_export_smeta(payload_json_path: str, out_xlsx: str = ""):
     return {"ok": True, "count": len(mapped), "reviewCount": sum(1 for m in mapped if m["needsReview"]), "items": mapped}
 
 
+def cmd_export_dxf(payload_json_path: str, out_dxf: str):
+    """
+    Generates a real, standards-compliant AutoCAD DXF (AC1009 / R12) containing:
+      1. Pipeline plan view (layers TRASSA_PLAN, GNB_PLAN, PIKETAZH_TEXT)
+      2. Longitudinal profile with ground line, pipe/GNB sag curve, elevation grid, and chainage table
+         (layers PROFIL_GROUND, PROFIL_PIPE, PROFIL_GRID, PIKETAZH_TEXT)
+    Pure Python stdlib — opens in AutoCAD, Civil 3D, NanoCAD, LibreCAD, QCAD.
+    """
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+    points = payload.get("points", [])
+    segments = payload.get("segments", [])
+    code = str(payload.get("projectCode") or "18/9/1_25050350-ГСН")
+    diameter = str(payload.get("diameter") or "63")
+    wall = str(payload.get("wall") or "5.8")
+
+    if len(points) < 2:
+        raise ValueError("Need at least 2 route points to export DXF")
+
+    # Compute cumulative chainage (pk in meters)
+    pks = [0.0]
+    for i in range(1, len(points)):
+        dx = float(points[i]["x"]) - float(points[i - 1]["x"])
+        dy = float(points[i]["y"]) - float(points[i - 1]["y"])
+        pks.append(pks[-1] + (dx * dx + dy * dy) ** 0.5)
+
+    ents = []
+
+    def add_line(layer, x1, y1, x2, y2, color=None):
+        ents.extend(["0", "LINE", "8", layer])
+        if color is not None:
+            ents.extend(["62", str(color)])
+        ents.extend([
+            "10", f"{x1:.3f}", "20", f"{y1:.3f}", "30", "0.0",
+            "11", f"{x2:.3f}", "21", f"{y2:.3f}", "31", "0.0",
+        ])
+
+    def add_circle(layer, cx, cy, r, color=None):
+        ents.extend(["0", "CIRCLE", "8", layer])
+        if color is not None:
+            ents.extend(["62", str(color)])
+        ents.extend(["10", f"{cx:.3f}", "20", f"{cy:.3f}", "30", "0.0", "40", f"{r:.3f}"])
+
+    def add_text(layer, x, y, text_val, height=2.2, rot=0.0, color=None):
+        safe = str(text_val).replace("\r", " ").replace("\n", " ")
+        ents.extend(["0", "TEXT", "8", layer])
+        if color is not None:
+            ents.extend(["62", str(color)])
+        ents.extend([
+            "10", f"{x:.3f}", "20", f"{y:.3f}", "30", "0.0",
+            "40", f"{height:.2f}", "1", safe, "50", f"{rot:.1f}",
+        ])
+
+    def fmt_pk(m: float) -> str:
+        hm = int(m // 100)
+        rem = m - hm * 100
+        return f"PK{hm}+{rem:04.1f}"
+
+    # 1. PLAN VIEW (offset Y = +120 m above profile)
+    plan_y0 = 120.0
+    add_text("PIKETAZH_TEXT", 0.0, plan_y0 + 95.0, f"PLAN TRASSY: {code} | PE100 SDR11 D{diameter}x{wall} | L={pks[-1]:.1f} m", height=3.2, color=5)
+    for i in range(len(points) - 1):
+        p1, p2 = points[i], points[i + 1]
+        seg = segments[i] if i < len(segments) else {}
+        is_gnb = seg.get("method") == "gnb"
+        layer = "GNB_PLAN" if is_gnb else "TRASSA_PLAN"
+        color = 6 if is_gnb else 5
+        x1, y1 = float(p1["x"]), plan_y0 + float(p1["y"])
+        x2, y2 = float(p2["x"]), plan_y0 + float(p2["y"])
+        add_line(layer, x1, y1, x2, y2, color=color)
+        seg_len = pks[i + 1] - pks[i]
+        mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+        add_text("PIKETAZH_TEXT", mx, my + 2.0, f"{'GNB' if is_gnb else 'TR'} {seg_len:.1f}m", height=2.0, color=color)
+
+    for i, pt in enumerate(points):
+        px, py = float(pt["x"]), plan_y0 + float(pt["y"])
+        add_circle("TRASSA_PLAN", px, py, 1.2, color=5)
+        add_text("PIKETAZH_TEXT", px + 1.8, py + 1.8, f"T{i+1} ({fmt_pk(pks[i])})", height=2.0, color=7)
+
+    # 2. LONGITUDINAL PROFILE (X = chainage in m, Y = elevation * 5 vertical exaggeration)
+    v_scale = 5.0
+    min_z = min(float(pt.get("pipeZ", float(pt.get("groundZ", 20.0)) - 1.5)) for pt in points) - 2.0
+    base_y = 0.0
+    total_l = max(10.0, pks[-1])
+
+    def prof_y(z_val: float) -> float:
+        return base_y + (z_val - min_z) * v_scale
+
+    add_text("PIKETAZH_TEXT", 0.0, prof_y(min_z + 6.0) + 12.0, f"PRODOLNYJ PROFIL (M 1:1000 / 1:200): {code} | PE100 D{diameter}x{wall}", height=3.2, color=3)
+
+    # Ground line + Pipe/GNB curve
+    for i in range(len(points) - 1):
+        gz1, gz2 = float(points[i].get("groundZ", 20.0)), float(points[i + 1].get("groundZ", 20.0))
+        pz1 = float(points[i].get("pipeZ", gz1 - 1.5))
+        pz2 = float(points[i + 1].get("pipeZ", gz2 - 1.5))
+        x1, x2 = pks[i], pks[i + 1]
+        add_line("PROFIL_GROUND", x1, prof_y(gz1), x2, prof_y(gz2), color=3)
+
+        seg = segments[i] if i < len(segments) else {}
+        if seg.get("method") == "gnb":
+            # Smooth 8-step parabolic sag arc for GNB bore
+            sag = float(seg.get("gnbExtraDepth", 1.2))
+            steps = 8
+            prev_x, prev_y = x1, prof_y(pz1)
+            for st in range(1, steps + 1):
+                t = st / steps
+                sx = x1 + (x2 - x1) * t
+                sz = pz1 + (pz2 - pz1) * t - 4.0 * sag * t * (1.0 - t)
+                sy = prof_y(sz)
+                add_line("PROFIL_PIPE", prev_x, prev_y, sx, sy, color=6)
+                prev_x, prev_y = sx, sy
+        else:
+            add_line("PROFIL_PIPE", x1, prof_y(pz1), x2, prof_y(pz2), color=5)
+
+    # Profile footer table (Grid: Ground Z, Pipe Z, Depth, Chainage)
+    row_h = 8.0
+    table_rows = [
+        ("Zemlya, m", lambda i: f"{float(points[i].get('groundZ', 20.0)):.2f}"),
+        ("Truba, m", lambda i: f"{float(points[i].get('pipeZ', float(points[i].get('groundZ', 20.0)) - 1.5)):.2f}"),
+        ("Glubina, m", lambda i: f"{float(points[i].get('groundZ', 20.0)) - float(points[i].get('pipeZ', float(points[i].get('groundZ', 20.0)) - 1.5)):.2f}"),
+        ("Piketazh", lambda i: fmt_pk(pks[i])),
+    ]
+    left_label_x = -26.0
+    for r_i, (r_lbl, _) in enumerate(table_rows):
+        y_top = base_y - r_i * row_h
+        y_bot = y_top - row_h
+        add_line("PROFIL_GRID", left_label_x, y_top, total_l, y_top, color=8)
+        add_text("PIKETAZH_TEXT", left_label_x + 1.0, y_bot + 2.5, r_lbl, height=1.9, color=7)
+    add_line("PROFIL_GRID", left_label_x, base_y - len(table_rows) * row_h, total_l, base_y - len(table_rows) * row_h, color=8)
+    add_line("PROFIL_GRID", left_label_x, base_y, left_label_x, base_y - len(table_rows) * row_h, color=8)
+
+    for i, pt in enumerate(points):
+        x = pks[i]
+        gz = float(pt.get("groundZ", 20.0))
+        add_line("PROFIL_GRID", x, prof_y(gz), x, base_y - len(table_rows) * row_h, color=8)
+        for r_i, (_, fn) in enumerate(table_rows):
+            y_bot = base_y - (r_i + 1) * row_h
+            add_text("PIKETAZH_TEXT", x + 1.0, y_bot + 2.5, fn(i), height=1.7, color=7)
+
+    # Assemble minimal clean AC1009 (R12) DXF
+    layers = [
+        ("TRASSA_PLAN", 5),
+        ("GNB_PLAN", 6),
+        ("PROFIL_GROUND", 3),
+        ("PROFIL_PIPE", 5),
+        ("PROFIL_GRID", 8),
+        ("PIKETAZH_TEXT", 7),
+    ]
+    dxf_lines = [
+        "0", "SECTION", "2", "HEADER",
+        "9", "$ACADVER", "1", "AC1009",
+        "9", "$INSUNITS", "70", "6",
+        "0", "ENDSEC",
+        "0", "SECTION", "2", "TABLES",
+        "0", "TABLE", "2", "LAYER", "70", str(len(layers)),
+    ]
+    for lname, lcol in layers:
+        dxf_lines.extend(["0", "LAYER", "2", lname, "70", "0", "62", str(lcol), "6", "CONTINUOUS"])
+    dxf_lines.extend([
+        "0", "ENDTAB",
+        "0", "ENDSEC",
+        "0", "SECTION", "2", "ENTITIES",
+        *ents,
+        "0", "ENDSEC",
+        "0", "EOF",
+    ])
+    Path(out_dxf).write_text("\n".join(dxf_lines) + "\n", encoding="utf-8")
+    return {"ok": True, "points": len(points), "totalLength": round(pks[-1], 2), "size": Path(out_dxf).stat().st_size}
+
+
 def main():
     if len(sys.argv) < 2:
         print(json.dumps({"ok": False, "error": "Missing command"}))
@@ -1002,6 +1171,8 @@ def main():
             out = cmd_generate_word(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else "all")
         elif cmd == "export-smeta":
             out = cmd_export_smeta(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
+        elif cmd == "export-dxf":
+            out = cmd_export_dxf(sys.argv[2], sys.argv[3])
         elif cmd == "parse-filename":
             out = {"ok": True, "item": classify_archive_entry(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")}
         else:

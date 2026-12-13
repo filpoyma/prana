@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src 'self' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ПТО · Редактор карты процесса</title>
 <style>:root {
   color-scheme: light dark;
@@ -2001,9 +2001,11 @@ html>body{padding:0}</style>
       <nav aria-label="Основная навигация">
         <button type="button" class="pto-nav cursor-interaction" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
         <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="plan"><i data-lucide="route" aria-hidden="true"></i>План пилота</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="reviews"><i data-lucide="message-square" aria-hidden="true"></i>Обсуждение<span class="pto-nav-count" id="rv-count">0</span></button>
       </nav>
@@ -2014,7 +2016,7 @@ html>body{padding:0}</style>
       <header class="pto-topbar"><span id="pto-breadcrumb">Объекты / 18/9/1</span><span class="pto-demo">Эталон 18/9/1 · ООО «ПРАНА»</span></header>
       <div id="rv-toolbar" class="rv-toolbar"></div>
       <main id="pto-main"></main>
-      <footer class="pto-footer"><span>ООО «ПРАНА» · Очереди 1–4 (ИТД, конструктор 125 вкл., ГРАНД-Смета, On-Premise Z:\ + Битрикс24)</span><span>Версия 1.0</span></footer>
+      <footer class="pto-footer"><span>ООО «ПРАНА» · Полный цикл (Очереди 0–5: AutoCAD DXF, Факт СМР, ГРАНД-Смета, ИТД 125 вкл., On-Premise)</span><span>Версия 1.1</span></footer>
     </div>
   </div>
   <div class="pto-notice" role="status" aria-live="polite" hidden></div>
@@ -2284,8 +2286,42 @@ const state={
   b24Tasks:[],
   b24Busy:false,
   answers:{},
-  qSync:'idle'
+  qSync:'idle',
+  cad:{
+    diameter:'63',
+    wall:'5.8',
+    defaultDepth:1.5,
+    points:[
+      {x:16,y:76,groundZ:22.4,pipeZ:20.9},
+      {x:54,y:72,groundZ:22.7,pipeZ:21.2},
+      {x:94,y:58,groundZ:23.1,pipeZ:21.5},
+      {x:132,y:56,groundZ:23.4,pipeZ:21.9},
+      {x:172,y:40,groundZ:23.0,pipeZ:21.5},
+      {x:208,y:42,groundZ:22.6,pipeZ:21.1},
+      {x:246,y:26,groundZ:22.2,pipeZ:20.7}
+    ],
+    segments:[
+      {method:'gnb',gnbExtraDepth:1.2},
+      {method:'gnb',gnbExtraDepth:1.3},
+      {method:'trench',gnbExtraDepth:1.1},
+      {method:'gnb',gnbExtraDepth:1.4},
+      {method:'trench',gnbExtraDepth:1.1},
+      {method:'gnb',gnbExtraDepth:1.2}
+    ]
+  },
+  smr:null,
+  smrSync:'idle',
+  smrUploadBusy:false
 };
+
+const defaultCadTemplate=()=>JSON.parse(JSON.stringify(state.cad));
+
+const smrPhotoInput=document.createElement('input');
+smrPhotoInput.type='file';
+smrPhotoInput.accept='image/*,.pdf';
+smrPhotoInput.multiple=true;
+smrPhotoInput.hidden=true;
+root.appendChild(smrPhotoInput);
 
 const vorInput=document.createElement('input');
 vorInput.type='file';
@@ -2688,12 +2724,442 @@ async function exportSmetaXlsx(){
   }
 }
 
+function fmtPk(m){
+  const hm=Math.floor(m/100);
+  const rem=(m-hm*100).toFixed(1).padStart(4,'0');
+  return `ПК${hm}+${rem}`;
+}
+
+function computeCadMetrics(){
+  const pts=state.cad.points;
+  const segs=state.cad.segments;
+  const pks=[0];
+  let totalLen=0,gnbLen=0,trenchLen=0,gnbCount=0;
+  const segStats=[];
+  for(let i=0;i<pts.length-1;i++){
+    const dx=pts[i+1].x-pts[i].x;
+    const dy=pts[i+1].y-pts[i].y;
+    const len=Math.hypot(dx,dy);
+    totalLen+=len;
+    pks.push(totalLen);
+    const seg=segs[i]||{method:'trench',gnbExtraDepth:1.2};
+    if(seg.method==='gnb'){gnbLen+=len;gnbCount++;}
+    else trenchLen+=len;
+    segStats.push({index:i,len,method:seg.method,gnbExtraDepth:seg.gnbExtraDepth||1.2});
+  }
+  let elbows=0;
+  for(let i=1;i<pts.length-1;i++){
+    const v1x=pts[i].x-pts[i-1].x,v1y=pts[i].y-pts[i-1].y;
+    const v2x=pts[i+1].x-pts[i].x,v2y=pts[i+1].y-pts[i].y;
+    const m1=Math.hypot(v1x,v1y),m2=Math.hypot(v2x,v2y);
+    if(m1>0.1&&m2>0.1){
+      const cosA=Math.max(-1,Math.min(1,(v1x*v2x+v1y*v2y)/(m1*m2)));
+      const deg=Math.acos(cosA)*180/Math.PI;
+      if(deg>14)elbows++;
+    }
+  }
+  const avgDepth=pts.reduce((s,p)=>s+(p.groundZ-p.pipeZ),0)/Math.max(1,pts.length);
+  const trenchExcav=trenchLen*0.85*avgDepth;
+  const pitExcav=gnbCount*2*3.5;
+  const totalExcav=trenchExcav+pitExcav;
+  const mechExcav=totalExcav*0.85;
+  const manualExcav=totalExcav*0.15;
+  const sandVol=trenchLen*0.8*0.35;
+  const backfillVol=Math.max(0,totalExcav-sandVol);
+  const cableLen=totalLen*1.03;
+  const tapeLen=trenchLen*1.05;
+  const couplings=Math.max(2,Math.ceil(totalLen/12)+gnbCount*2);
+  const warnings=[];
+  pts.forEach((p,idx)=>{
+    const d=p.groundZ-p.pipeZ;
+    if(d<0.8)warnings.push(`Т${idx+1}: глубина ${d.toFixed(2)} м меньше нормативной 0,8 м (СП 62.13330).`);
+  });
+  const dLabel=`Ø${state.cad.diameter}×${state.cad.wall}`;
+  const r1=v=>Math.round(v*10)/10;
+  const vorRows=[
+    {section:'Земляные работы (авто из профиля)',num:'1',name:`Разработка грунта экскаватором в траншее и котлованах ГНБ (${gnbCount} шт.)`,unit:'м³',qty:String(r1(mechExcav))},
+    {section:'Земляные работы (авто из профиля)',num:'2',name:'Доработка грунта вручную с зачисткой дна траншеи',unit:'м³',qty:String(r1(manualExcav))},
+    {section:'Земляные работы (авто из профиля)',num:'3',name:'Устройство песчаных слоев и засыпка траншеи песком',unit:'м³',qty:String(r1(sandVol))},
+    {section:'Земляные работы (авто из профиля)',num:'4',name:'Обратная засыпка траншей и котлованов местным грунтом',unit:'м³',qty:String(r1(backfillVol))},
+    ...(gnbCount?[{section:'Монтаж газопровода (авто из плана)',num:'5',name:`Прокладка трубы ПЭ100 SDR11 ${dLabel} методом ГНБ (${gnbCount} переходов)`,unit:'м',qty:String(r1(gnbLen))}]:[]),
+    ...(trenchLen>0.1?[{section:'Монтаж газопровода (авто из плана)',num:'6',name:`Монтаж трубы ПЭ100 SDR11 ${dLabel} открытым способом в траншее`,unit:'м',qty:String(r1(trenchLen))}]:[]),
+    {section:'Фасонные части и сварка',num:'7',name:`Отвод электросварной ПЭ100 ${dLabel} на углах поворота трассы`,unit:'шт',qty:String(Math.max(1,elbows))},
+    {section:'Фасонные части и сварка',num:'8',name:`Сварка стыков ПЭ100 (муфты ЗН Ø${state.cad.diameter})`,unit:'шт',qty:String(couplings)},
+    {section:'Защита и обозначение трассы',num:'9',name:'Укладка сигнальной ленты ЛСГ «ОГНЕОПАСНО ГАЗ»',unit:'м',qty:String(r1(tapeLen))},
+    {section:'Защита и обозначение трассы',num:'10',name:'Прокладка провода-спутника ПуВнг(А)-LS 1×4',unit:'м',qty:String(r1(cableLen))},
+    {section:'Испытания',num:'11',name:`Очистка полости и пневматическое испытание газопровода ${dLabel}`,unit:'м',qty:String(r1(totalLen))}
+  ];
+  return {pks,segStats,totalLen:r1(totalLen),gnbLen:r1(gnbLen),trenchLen:r1(trenchLen),gnbCount,elbows:Math.max(1,elbows),couplings,cableLen:r1(cableLen),tapeLen:r1(tapeLen),mechExcav:r1(mechExcav),manualExcav:r1(manualExcav),sandVol:r1(sandVol),backfillVol:r1(backfillVol),warnings,vorRows};
+}
+
+async function exportCadDxf(){
+  state.genBusy='dxf';
+  render();
+  try{
+    const res=await fetch('/api/pilot/export-dxf',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        projectCode:state.projectCode,
+        diameter:state.cad.diameter,
+        wall:state.cad.wall,
+        points:state.cad.points,
+        segments:state.cad.segments
+      })
+    });
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`${state.projectCode}_Трасса_и_профиль.dxf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    notify(`Чертёж AutoCAD (.dxf) сформирован и скачан (${Math.round(blob.size/1024)} КБ) — план трассы + продольный профиль с таблицей пикетажа.`);
+  }catch(err){
+    notify('Не удалось сформировать .dxf: '+err.message);
+  }finally{
+    state.genBusy='';
+    render();
+  }
+}
+
+async function sendCadToSmeta(){
+  const m=computeCadMetrics();
+  state.vorResult={
+    ok:true,
+    meta:{code:state.projectCode,gnbCount:m.gnbCount,files:['Авто-ВОР из плана трассы (AutoCAD DXF)']},
+    rowCount:m.vorRows.length,
+    rows:m.vorRows,
+    materials:[]
+  };
+  state.page='smeta';
+  render();
+  await loadSmetaFromVor();
+}
+
+async function sendCadToPto(){
+  const m=computeCadMetrics();
+  state.tabConfig.gnbCount=Math.min(11,m.gnbCount);
+  const d=state.cad.diameter;
+  const w=state.cad.wall;
+  docs=[
+    {id:`pipe_pe_${d}`,materialType:'pipe_pe',diameter:d,title:`Труба ПЭ100 SDR11 · Ø${d} × ${w}`,desc:`Из CAD-плана: ${m.totalLen} м (ГНБ ${m.gnbLen} м / ${m.gnbCount} шт. + траншея ${m.trenchLen} м)`,status:'review',candidates:[],passports:[]},
+    {id:`elbow_pe_${d}`,materialType:'elbow_pe',diameter:d,title:`Отвод эл./св. ПЭ100 · Ø${d}`,desc:`Из CAD-плана: ${m.elbows} шт. на поворотах трассы`,status:'review',candidates:[],passports:[]},
+    {id:'cable_puvng',materialType:'cable',diameter:'',title:'Кабель ПуВнг(А)-LS 1×4 450/750В',desc:`Провод-спутник из CAD-плана: ${m.cableLen} м`,status:'review',candidates:[],passports:[]},
+    defaultDocs[3],
+    defaultDocs[5]
+  ];
+  state.selected=docs[0].id;
+  state.pick={};state.passportPick={};state.review={};
+  state.page='task';state.tab='certs';
+  render();
+  await runLiveMatch(false);
+  notify(`Спецификация из CAD-плана (${m.totalLen} м, ${m.gnbCount} ГНБ) передана в ПТО — выполнен автоподбор сертификатов.`);
+}
+
+let smrSaveTimer=null;
+async function loadSmrFromServer(){
+  try{
+    const res=await fetch('/api/smr',{cache:'no-store'});
+    if(!res.ok)return;
+    const data=await res.json();
+    if(data.ok&&data.smr){
+      state.smr=data.smr;
+      state.smrSync='saved';
+      if(state.page==='smr')render();
+    }
+  }catch{}
+}
+
+function scheduleSmrSave(){
+  if(!state.smr)return;
+  state.smrSync='saving';
+  const badge=root.querySelector('#pto-smr-status');
+  if(badge)badge.textContent='Сохраняем…';
+  clearTimeout(smrSaveTimer);
+  smrSaveTimer=setTimeout(async()=>{
+    try{
+      const res=await fetch('/api/smr',{
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({smr:state.smr})
+      });
+      if(res.ok){
+        const data=await res.json();
+        if(data.smr)state.smr=data.smr;
+        state.smrSync='saved';
+        const b=root.querySelector('#pto-smr-status');
+        if(b)b.textContent='Сохранено на сервере';
+      }
+    }catch{
+      state.smrSync='error';
+    }
+  },400);
+}
+
+async function uploadSmrPhotos(files){
+  if(!files.length||!state.smr)return;
+  state.smrUploadBusy=true;
+  render();
+  try{
+    let added=0;
+    for(const file of files){
+      const res=await fetch('/api/files',{
+        method:'POST',
+        headers:{
+          'Content-Type':file.type||'application/octet-stream',
+          'X-File-Name':encodeURIComponent(file.name)
+        },
+        body:file
+      });
+      const data=await res.json();
+      if(res.ok&&data.file){
+        state.smr.photos=state.smr.photos||[];
+        state.smr.photos.unshift({
+          id:data.file.id,
+          name:data.file.name,
+          url:data.file.url,
+          mime:data.file.mime||file.type||'',
+          size:data.file.size||file.size,
+          uploadedAt:data.file.uploadedAt||new Date().toISOString()
+        });
+        added++;
+      }
+    }
+    if(added){
+      scheduleSmrSave();
+      notify(`Загружено материалов со стройки: ${added}.`);
+    }
+  }catch(err){
+    notify('Ошибка загрузки фото/накладной: '+err.message);
+  }finally{
+    state.smrUploadBusy=false;
+    render();
+  }
+}
+
+function sendSmrToPto(){
+  if(!state.smr)return;
+  if(state.smr.deliveryDate)state.purchaseDate=state.smr.deliveryDate;
+  if(state.smr.grpshSerial)state.grpshSerial=state.smr.grpshSerial;
+  const doneGnb=(state.smr.gnbCrossings||[]).filter(g=>g.done).length;
+  if(doneGnb>0)state.tabConfig.gnbCount=Math.min(11,doneGnb);
+  invalidate();
+  state.page='task';
+  state.tab='source';
+  render();
+  notify(`Факт СМР передан в «Задача ПТО»: поставка ${fmt(state.purchaseDate)}, ГРПШ зав. №${state.grpshSerial}, выполнено ГНБ: ${doneGnb}.`);
+}
+
 function render(){
   root.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('is-active',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false');});
-  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{projects:'ООО «ПРАНА» / Объекты',archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
-  main.innerHTML=state.page==='task'?task():state.page==='projects'?projects():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
+  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{projects:'ООО «ПРАНА» / Объекты',cad:`Очередь 5 · Проектирование AutoCAD (${state.projectCode})`,smr:`Очередь 3 · Факт СМР (${state.projectCode})`,archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
+  main.innerHTML=state.page==='task'?task():state.page==='projects'?projects():state.page==='cad'?cad():state.page==='smr'?smr():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
   root.dispatchEvent(new CustomEvent('pto:render',{detail:{page:state.page,tab:state.tab}}));
   if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:16,height:16}});
+}
+
+function renderCadPlanSvg(m){
+  const pts=state.cad.points;
+  const segs=state.cad.segments;
+  const W=560,H=270,pad=24;
+  const toSvgX=x=>pad+(x/260)*(W-pad*2);
+  const toSvgY=y=>H-pad-(y/100)*(H-pad*2);
+  let grid='';
+  for(let gx=0;gx<=260;gx+=20){
+    const sx=toSvgX(gx);
+    grid+=`<line x1="${sx.toFixed(1)}" y1="${pad}" x2="${sx.toFixed(1)}" y2="${H-pad}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1"/>`;
+  }
+  for(let gy=0;gy<=100;gy+=20){
+    const sy=toSvgY(gy);
+    grid+=`<line x1="${pad}" y1="${sy.toFixed(1)}" x2="${W-pad}" y2="${sy.toFixed(1)}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1"/>`;
+  }
+  let lines='';
+  for(let i=0;i<pts.length-1;i++){
+    const x1=toSvgX(pts[i].x),y1=toSvgY(pts[i].y);
+    const x2=toSvgX(pts[i+1].x),y2=toSvgY(pts[i+1].y);
+    const isGnb=(segs[i]?.method==='gnb');
+    const col=isGnb?'#d97706':'#2563eb';
+    const mx=(x1+x2)/2,my=(y1+y2)/2;
+    lines+=`<g class="pto-cad-seg-hit" data-cad-seg="${i}">
+      <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="transparent" stroke-width="16"/>
+      <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="3.2" ${isGnb?'stroke-dasharray="7 4"':''} stroke-linecap="round"/>
+      <rect x="${(mx-32).toFixed(1)}" y="${(my-18).toFixed(1)}" width="64" height="16" rx="4" fill="var(--pto-surface)" stroke="${col}" stroke-width="1"/>
+      <text x="${mx.toFixed(1)}" y="${(my-7).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${col}">${isGnb?'ГНБ':'Тр.'} ${m.segStats[i].len.toFixed(1)} м</text>
+    </g>`;
+  }
+  let verts='';
+  pts.forEach((p,i)=>{
+    const cx=toSvgX(p.x),cy=toSvgY(p.y);
+    verts+=`<g>
+      <circle class="pto-cad-vertex" data-cad-vertex="${i}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7.5" fill="#2563eb" stroke="#ffffff" stroke-width="2.2"/>
+      <text x="${cx.toFixed(1)}" y="${(cy+20).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--pto-ink)">Т${i+1}</text>
+    </g>`;
+  });
+  return `<svg id="pto-cad-plan-svg" class="pto-cad-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Интерактивный план трассы газопровода">
+    ${grid}
+    <text x="${pad}" y="15" font-size="10" fill="var(--pto-muted)">Сетка 20×20 м · Перетащите вершины Т1–Т${pts.length} или нажмите на участок для смены ГНБ / Траншея</text>
+    ${lines}
+    ${verts}
+  </svg>`;
+}
+
+function renderCadProfileSvg(m){
+  const pts=state.cad.points;
+  const segs=state.cad.segments;
+  const W=560,H=240,left=68,right=20,top=22,plotH=118;
+  const totalL=Math.max(10,m.totalLen);
+  const zs=[];
+  pts.forEach(p=>{zs.push(p.groundZ,p.pipeZ);});
+  const minZ=Math.min(...zs)-1.8;
+  const maxZ=Math.max(...zs)+0.6;
+  const toX=pk=>left+(pk/totalL)*(W-left-right);
+  const toY=z=>top+((maxZ-z)/(maxZ-minZ))*plotH;
+
+  const groundPts=pts.map((p,i)=>`${toX(m.pks[i]).toFixed(1)},${toY(p.groundZ).toFixed(1)}`).join(' ');
+  const groundArea=`${left},${top+plotH} ${groundPts} ${toX(m.pks[pts.length-1]).toFixed(1)},${top+plotH}`;
+
+  let pipeSvg='';
+  for(let i=0;i<pts.length-1;i++){
+    const pk1=m.pks[i],pk2=m.pks[i+1];
+    const z1=pts[i].pipeZ,z2=pts[i+1].pipeZ;
+    const isGnb=segs[i]?.method==='gnb';
+    if(isGnb){
+      const sag=segs[i]?.gnbExtraDepth||1.2;
+      const dParts=[];
+      for(let st=0;st<=8;st++){
+        const t=st/8;
+        const pk=pk1+(pk2-pk1)*t;
+        const z=z1+(z2-z1)*t-4*sag*t*(1-t);
+        dParts.push(`${st===0?'M':'L'}${toX(pk).toFixed(1)},${toY(z).toFixed(1)}`);
+      }
+      pipeSvg+=`<path d="${dParts.join(' ')}" fill="none" stroke="#d97706" stroke-width="2.8" stroke-dasharray="5 3"/>`;
+    }else{
+      pipeSvg+=`<line x1="${toX(pk1).toFixed(1)}" y1="${toY(z1).toFixed(1)}" x2="${toX(pk2).toFixed(1)}" y2="${toY(z2).toFixed(1)}" stroke="#2563eb" stroke-width="2.8"/>`;
+    }
+  }
+
+  const bandY=top+plotH+6;
+  const rowH=21;
+  const labels=['Земля, м','Труба, м','Глубина','Пикетаж'];
+  let tableSvg='';
+  labels.forEach((lbl,ri)=>{
+    const y=bandY+ri*rowH;
+    tableSvg+=`<line x1="6" y1="${y}" x2="${W-right}" y2="${y}" stroke="currentColor" stroke-opacity="0.18"/>
+      <text x="10" y="${y+14}" font-size="9" font-weight="600" fill="var(--pto-muted)">${lbl}</text>`;
+  });
+  tableSvg+=`<line x1="6" y1="${bandY+4*rowH}" x2="${W-right}" y2="${bandY+4*rowH}" stroke="currentColor" stroke-opacity="0.18"/>`;
+
+  let vLines='';
+  pts.forEach((p,i)=>{
+    const x=toX(m.pks[i]);
+    const depth=(p.groundZ-p.pipeZ).toFixed(2);
+    vLines+=`<line x1="${x.toFixed(1)}" y1="${toY(p.groundZ).toFixed(1)}" x2="${x.toFixed(1)}" y2="${bandY+4*rowH}" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="2 2"/>
+      <circle cx="${x.toFixed(1)}" cy="${toY(p.pipeZ).toFixed(1)}" r="3" fill="#2563eb"/>
+      <text x="${x.toFixed(1)}" y="${bandY+14}" text-anchor="middle" font-size="8.5" fill="var(--pto-ink)">${p.groundZ.toFixed(1)}</text>
+      <text x="${x.toFixed(1)}" y="${bandY+rowH+14}" text-anchor="middle" font-size="8.5" fill="#2563eb">${p.pipeZ.toFixed(1)}</text>
+      <text x="${x.toFixed(1)}" y="${bandY+2*rowH+14}" text-anchor="middle" font-size="8.5" fill="var(--pto-muted)">${depth}</text>
+      <text x="${x.toFixed(1)}" y="${bandY+3*rowH+14}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--pto-ink)">${fmtPk(m.pks[i]).replace('ПК','')}</text>`;
+  });
+
+  return `<svg class="pto-profile-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Автоматический продольный профиль газопровода">
+    <text x="${left}" y="13" font-size="9.5" fill="var(--pto-muted)">Продольный профиль (автопересчёт) · Земля (зел.) / Труба ПЭ100 Ø${esc(state.cad.diameter)}×${esc(state.cad.wall)} / ГНБ (оранж.)</text>
+    <polygon points="${groundArea}" fill="#16a34a" fill-opacity="0.08"/>
+    <polyline points="${groundPts}" fill="none" stroke="#16a34a" stroke-width="2"/>
+    ${vLines}
+    ${pipeSvg}
+    ${tableSvg}
+  </svg>`;
+}
+
+function cad(){
+  const m=computeCadMetrics();
+  return `<div class="pto-heading"><div><div class="pto-eyebrow">ОЧЕРЕДЬ 5 · ЭТАП 1 · АВТОМАТИЗАЦИЯ ПРОЕКТИРОВАНИЯ (AUTOCAD)</div><h1>План трассы → автопрофиль, расчёт ВОР и экспорт DXF</h1><p class="pto-subtitle">Редактируйте план газопровода прямо в браузере — система мгновенно пересчитывает продольный профиль, земляные работы, спецификацию и формирует настоящий чертёж <code>.dxf</code> для AutoCAD / Civil 3D.</p></div>${pill(`Длина: ${m.totalLen} м · ГНБ: ${m.gnbCount}`,'blue')}</div>
+  <div class="pto-cad-toolbar">
+    <select class="pto-cad-select" data-cad-diam="1" aria-label="Диаметр трубы">
+      <option value="63:5.8" ${state.cad.diameter==='63'?'selected':''}>ПЭ100 SDR11 Ø63 × 5,8 (ВД)</option>
+      <option value="110:10.0" ${state.cad.diameter==='110'?'selected':''}>ПЭ100 SDR11 Ø110 × 10,0</option>
+      <option value="160:14.6" ${state.cad.diameter==='160'?'selected':''}>ПЭ100 SDR11 Ø160 × 14,6 (НД)</option>
+    </select>
+    <label class="pto-small" style="display:inline-flex;align-items:center;gap:6px">Заложение: <strong id="pto-cad-depth-val">${state.cad.defaultDepth.toFixed(1)} м</strong><input type="range" min="0.8" max="2.5" step="0.1" value="${state.cad.defaultDepth}" data-cad-depth="1" style="width:90px;accent-color:var(--pto-blue)"></label>
+    ${button('＋ Добавить поворот','cad-add-pt')}
+    ${button('Сбросить 18/9/1','cad-reset')}
+    ${button(state.genBusy==='dxf'?'Генерируем .dxf…':'Скачать чертёж AutoCAD (.dxf)','cad-export-dxf','primary',!!state.genBusy)}
+  </div>
+  ${m.warnings.length?`<div class="pto-callout amber" style="margin-bottom:12px">${m.warnings.map(esc).join('<br>')}</div>`:''}
+  <div class="pto-kpis">${[['Общая длина, м',m.totalLen],['Проколы ГНБ',`${m.gnbCount} (${m.gnbLen} м)`],['Траншея, м',m.trenchLen],['Выемка грунта, м³',(m.mechExcav+m.manualExcav).toFixed(1)]].map(([t,n])=>`<div class="pto-kpi"><strong>${n}</strong><span>${t}</span></div>`).join('')}</div>
+  <div class="pto-split">
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>1. План трассы (перетащите точки Т1–Т${state.cad.points.length})</h2>${pill('Интерактивный','blue')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-cad-canvas-wrap">${renderCadPlanSvg(m)}</div>
+        <div class="pto-cad-seg-list">${m.segStats.map(s=>`<button type="button" class="pto-cad-seg-btn cursor-interaction" data-cad-seg="${s.index}" data-method="${s.method}">Т${s.index+1}–Т${s.index+2}: <strong>${s.method==='gnb'?'ГНБ':'Траншея'}</strong> (${s.len.toFixed(1)} м)</button>`).join('')}</div>
+        <div class="pto-cad-hint">Нажмите на любую плашку участка или на линию на плане, чтобы переключить способ прокладки <strong>ГНБ ↔ Открытая траншея</strong>.</div>
+      </div>
+    </section>
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>2. Автоматический продольный профиль</h2>${pill('М 1:1000 / 1:200','green')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-cad-canvas-wrap">${renderCadProfileSvg(m)}</div>
+        <div class="pto-cad-hint">Пикетаж (ПК), отметки земли/трубы, параболы проколов ГНБ и таблица профиля выгружаются на отдельные слои <code>TRASSA_PLAN</code>, <code>GNB_PLAN</code>, <code>PROFIL_PIPE</code>, <code>PROFIL_GROUND</code> в <code>.dxf</code>.</div>
+      </div>
+    </section>
+  </div>
+  <section class="pto-panel" style="margin-top:16px">
+    <div class="pto-panel-head"><div><h2>3. Авто-ВОР и спецификация материалов (${m.vorRows.length} позиций)</h2><div class="pto-small">Пересчитывается автоматически при любом движении трассы · готов к передаче в смету и ПТО</div></div><div class="pto-actions" style="margin:0">${button('Передать ВОР в ГРАНД-Смету →','cad-to-smeta','primary')}${button('Передать в ПТО (сертификаты) →','cad-to-pto')}</div></div>
+    <div class="pto-vor-table-wrap" style="max-height:300px;margin-top:0;border:0"><table class="pto-vor-table"><thead><tr><th>№</th><th>Раздел</th><th>Наименование работы / материала</th><th>Ед.</th><th>Кол-во</th></tr></thead><tbody>${m.vorRows.map(r=>`<tr><td>${esc(r.num)}</td><td>${esc(r.section)}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.unit)}</td><td><strong>${esc(r.qty)}</strong></td></tr>`).join('')}</tbody></table></div>
+  </section>`;
+}
+
+function smr(){
+  const s=state.smr;
+  if(!s)return `<div class="pto-panel"><div class="pto-panel-body"><p class="pto-small">Загружаем карточку факта СМР с сервера…</p></div></div>`;
+  const gnbs=s.gnbCrossings||[];
+  const doneCnt=gnbs.filter(g=>g.done).length;
+  const doneMeters=Math.round(gnbs.filter(g=>g.done).reduce((a,g)=>a+Number(g.length||0),0)*10)/10;
+  const totalMeters=Math.round(gnbs.reduce((a,g)=>a+Number(g.length||0),0)*10)/10;
+  const photos=s.photos||[];
+  return `<div class="pto-heading"><div><div class="pto-eyebrow">ОЧЕРЕДЬ 3 · ЭТАП 2 · СТРОИТЕЛЬСТВО И МОНТАЖ (СМР)</div><h1>Карточка факта СМР · ${esc(s.objectCode||state.projectCode)}</h1><p class="pto-subtitle">Единая форма для прораба и субподрядчиков: фактические партии труб, заводские номера ГРПШ, прогресс 11 проколов ГНБ, отклонения и фотофиксация со стройки.</p></div><span class="pto-pill green" id="pto-smr-status">${state.smrSync==='saving'?'Сохраняем…':'Сохранено на сервере'}</span></div>
+  <div class="pto-kpis">${[['Выполнено ГНБ',`${doneCnt} / ${gnbs.length}`],['Протянуто ГНБ, м',`${doneMeters} / ${totalMeters}`],['Стыков ЗН / встык',`${s.jointsZn||0} / ${s.jointsButt||0}`],['Фото и накладных',photos.length]].map(([t,n])=>`<div class="pto-kpi"><strong>${n}</strong><span>${t}</span></div>`).join('')}</div>
+  <div class="pto-split">
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Субподрядчики, партии материалов и сварка</h2>${pill('Автосохранение','blue')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-form-grid">
+          <label class="pto-field">Производитель работ (прораб)<input type="text" data-smr-field="foreman" value="${esc(s.foreman)}"></label>
+          <label class="pto-field">Дата фактической поставки<input type="date" data-smr-field="deliveryDate" value="${esc(s.deliveryDate)}"></label>
+          <label class="pto-field">Субподрядчик по сварке<input type="text" data-smr-field="weldingSub" value="${esc(s.weldingSub)}"></label>
+          <label class="pto-field">Субподрядчик ГНБ<input type="text" data-smr-field="gnbSub" value="${esc(s.gnbSub)}"></label>
+          <label class="pto-field">Партия трубы ПЭ Ø63<input type="text" data-smr-field="pe63Batch" value="${esc(s.pe63Batch)}"></label>
+          <label class="pto-field">Партия трубы ПЭ Ø160<input type="text" data-smr-field="pe160Batch" value="${esc(s.pe160Batch)}"></label>
+          <label class="pto-field">Зав. № ГРПШ (факт монтажа)<input type="text" data-smr-field="grpshSerial" value="${esc(s.grpshSerial)}"></label>
+          <label class="pto-field">Регуляторы РДНК-400М<input type="text" data-smr-field="grpshRegulators" value="${esc(s.grpshRegulators)}"></label>
+          <label class="pto-field">Стыки ПЭ с ЗН (шт.)<input type="number" data-smr-num="jointsZn" value="${Number(s.jointsZn||0)}"></label>
+          <label class="pto-field">Стыки ПЭ встык (шт.)<input type="number" data-smr-num="jointsButt" value="${Number(s.jointsButt||0)}"></label>
+          <label class="pto-field">Стыки стальные (шт.)<input type="number" data-smr-num="jointsSteel" value="${Number(s.jointsSteel||0)}"></label>
+          <label class="pto-field">Стыки с РК / ВИК (шт.)<input type="number" data-smr-num="jointsRk" value="${Number(s.jointsRk||0)}"></label>
+        </div>
+        <label class="pto-field" style="margin-top:12px">Отклонения от проекта (для корректировки v4 после СМР)<textarea class="pto-textarea" data-smr-field="deviations">${esc(s.deviations)}</textarea></label>
+      </div>
+    </section>
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Контроль 11 переходов ГНБ (ИП Беспалов М.Н.)</h2>${pill(`${doneCnt} из ${gnbs.length}`,doneCnt===gnbs.length?'green':'amber')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-progress" style="margin-bottom:12px" role="progressbar" aria-valuenow="${doneCnt}" aria-valuemin="0" aria-valuemax="${gnbs.length}"><div style="width:${gnbs.length?doneCnt/gnbs.length*100:0}%"></div></div>
+        <div class="pto-smr-gnb-list">${gnbs.map((g,i)=>`<div class="pto-smr-gnb-row"><label><input type="checkbox" data-smr-gnb="${i}" ${g.done?'checked':''}><span><strong>${esc(g.label)}</strong></span></label><span>${pill(g.line,g.line==='ВД'?'blue':'amber')} <span class="pto-small">${g.length} м · h=${g.depth} м</span></span></div>`).join('')}</div>
+      </div>
+    </section>
+  </div>
+  <section class="pto-panel" style="margin-top:16px">
+    <div class="pto-panel-head"><div><h2>Фотофиксация скрытых работ, бирки партий и накладные</h2><div class="pto-small">Файлы сохраняются на сервере и привязываются к объекту 18/9/1</div></div>${button(state.smrUploadBusy?'Загружаем…':'＋ Загрузить фото / накладную','smr-upload-photo','primary',state.smrUploadBusy)}</div>
+    <div class="pto-panel-body">
+      ${photos.length?`<div class="pto-photo-grid">${photos.map((ph,i)=>{const isImg=/^image\//i.test(ph.mime||'')||/\.(png|jpe?g|webp|gif)$/i.test(ph.name||'');return `<div class="pto-photo-card">${isImg?`<a href="${esc(ph.url)}" target="_blank" rel="noopener"><img class="pto-photo-thumb" src="${esc(ph.url)}" alt="${esc(ph.name)}"></a>`:`<a class="pto-photo-thumb" href="${esc(ph.url)}" target="_blank" rel="noopener">PDF / Файл ↗</a>`}<div class="pto-photo-meta"><a class="pto-photo-name" href="${esc(ph.url)}" target="_blank" rel="noopener" title="${esc(ph.name)}">${esc(ph.name)}</a><button type="button" class="pto-button ghost cursor-interaction" style="padding:2px 6px;min-height:22px" data-smr-del-photo="${i}" aria-label="Удалить файл">×</button></div></div>`;}).join('')}</div>`:`<div class="pto-small">Пока нет загруженных фото. Прикрепите фото траншеи, бирку бухты ПЭ, паспорт ГРПШ или накладную поставки — они сразу сохранятся на сервере.</div>`}
+    </div>
+  </section>
+  <div class="pto-bottom"><span class="pto-small">Передача обновит дату поставки, зав. № ГРПШ и число переходов ГНБ в «Задача ПТО»</span>${button('Передать факт СМР в «Задача ПТО» →','smr-to-pto','primary')}</div>`;
 }
 
 function task(){
@@ -2849,10 +3315,67 @@ function draftPreview(){const pl=buildGenerationPayload();modal('Сводка п
 
 vorInput.addEventListener('change',()=>{const f=vorInput.files?.[0];vorInput.value='';if(f)runVorParse(f);});
 archUploadInput.addEventListener('change',()=>{const fs=[...(archUploadInput.files||[])];archUploadInput.value='';if(fs.length)uploadArchiveFiles(fs);});
+smrPhotoInput.addEventListener('change',()=>{const fs=[...(smrPhotoInput.files||[])];smrPhotoInput.value='';if(fs.length)uploadSmrPhotos(fs);});
+
+// Interactive CAD vertex drag & segment toggle on SVG plan
+let cadDragIdx=-1;
+main.addEventListener('pointerdown',e=>{
+  if(state.page!=='cad')return;
+  const v=e.target.closest('[data-cad-vertex]');
+  if(v){
+    cadDragIdx=Number(v.dataset.cadVertex);
+    main.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    return;
+  }
+  const seg=e.target.closest('g[data-cad-seg]');
+  if(seg){
+    const idx=Number(seg.dataset.cadSeg);
+    if(state.cad.segments[idx]){
+      state.cad.segments[idx].method=state.cad.segments[idx].method==='gnb'?'trench':'gnb';
+      render();
+    }
+  }
+});
+main.addEventListener('pointermove',e=>{
+  if(cadDragIdx<0||state.page!=='cad')return;
+  const svg=main.querySelector('#pto-cad-plan-svg');
+  if(!svg)return;
+  const rect=svg.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const W=560,H=270,pad=24;
+  const sx=(e.clientX-rect.left)/rect.width*W;
+  const sy=(e.clientY-rect.top)/rect.height*H;
+  const x=Math.max(4,Math.min(256,((sx-pad)/(W-pad*2))*260));
+  const y=Math.max(4,Math.min(96,((H-pad-sy)/(H-pad*2))*100));
+  const pt=state.cad.points[cadDragIdx];
+  if(pt){
+    pt.x=Math.round(x*10)/10;
+    pt.y=Math.round(y*10)/10;
+    render();
+  }
+});
+main.addEventListener('pointerup',()=>{cadDragIdx=-1;});
+main.addEventListener('pointercancel',()=>{cadDragIdx=-1;});
 
 root.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
-  if(target.dataset.page){state.page=target.dataset.page;render();return;}
+  if(target.dataset.page){state.page=target.dataset.page;if(state.page==='smr'&&!state.smr)loadSmrFromServer();render();return;}
+  if(target.dataset.cadSeg!==undefined){
+    const idx=Number(target.dataset.cadSeg);
+    if(state.cad.segments[idx]){
+      state.cad.segments[idx].method=state.cad.segments[idx].method==='gnb'?'trench':'gnb';
+      render();
+    }
+    return;
+  }
+  if(target.dataset.smrDelPhoto!==undefined&&state.smr){
+    const idx=Number(target.dataset.smrDelPhoto);
+    state.smr.photos.splice(idx,1);
+    scheduleSmrSave();
+    render();
+    return;
+  }
   if(target.dataset.tab){state.tab=target.dataset.tab;render();return;}
   if(target.dataset.doc){state.selected=target.dataset.doc;render();return;}
   if(target.dataset.openDoc){state.selected=target.dataset.openDoc;state.tab='certs';render();return;}
@@ -2893,12 +3416,51 @@ root.addEventListener('click',e=>{
   if(action==='download-word-3'){downloadGeneratedFile('/api/pilot/generate-word?act=3','Акт_верификации_3_ГРПШ_ПРАНА.docx','word-3');return;}
   if(action==='load-smeta'){loadSmetaFromVor();return;}
   if(action==='export-smeta'){exportSmetaXlsx();return;}
+  if(action==='cad-export-dxf'){exportCadDxf();return;}
+  if(action==='cad-to-smeta'){sendCadToSmeta();return;}
+  if(action==='cad-to-pto'){sendCadToPto();return;}
+  if(action==='cad-add-pt'){
+    const pts=state.cad.points;
+    const last=pts[pts.length-1];
+    const nx=Math.min(254,last.x+16);
+    const ny=Math.max(12,Math.min(88,last.y+(pts.length%2?-14:14)));
+    const gz=Math.round((last.groundZ+(pts.length%2?-0.3:0.2))*10)/10;
+    pts.push({x:nx,y:ny,groundZ:gz,pipeZ:Math.round((gz-state.cad.defaultDepth)*10)/10});
+    state.cad.segments.push({method:'trench',gnbExtraDepth:1.2});
+    render();
+    return;
+  }
+  if(action==='cad-reset'){state.cad=defaultCadTemplate();render();notify('План трассы сброшен к эталону 18/9/1.');return;}
+  if(action==='smr-upload-photo'){smrPhotoInput.click();return;}
+  if(action==='smr-to-pto'){sendSmrToPto();return;}
   if(action==='test-b24'){sendTestBitrixWebhook();return;}
   if(action==='handoff'){if(!state.fullItdChecked)return;state.handed=true;render();notify('Отмечено завершение задачи ПТО и передача комплекта на подпись.');return;}
 });
 
 root.addEventListener('change',e=>{
   const t=e.target;
+  if(t.dataset.cadDiam){
+    const [d,w]=t.value.split(':');
+    state.cad.diameter=d;state.cad.wall=w;
+    render();
+    return;
+  }
+  if(t.dataset.cadDepth){
+    const d=Number(t.value);
+    state.cad.defaultDepth=d;
+    state.cad.points.forEach(p=>{p.pipeZ=Math.round((p.groundZ-d)*100)/100;});
+    render();
+    return;
+  }
+  if(t.dataset.smrGnb!==undefined&&state.smr){
+    const idx=Number(t.dataset.smrGnb);
+    if(state.smr.gnbCrossings?.[idx]){
+      state.smr.gnbCrossings[idx].done=t.checked;
+      scheduleSmrSave();
+      render();
+    }
+    return;
+  }
   if(t.dataset.tabCfg){state.tabConfig[t.dataset.tabCfg]=t.checked;render();return;}
   if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.dataset.field){
@@ -2921,6 +3483,14 @@ root.addEventListener('change',e=>{
 root.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.textField){state[t.dataset.textField]=t.value;return;}
+  if(t.dataset.cadDepth){
+    const d=Number(t.value);
+    const lbl=root.querySelector('#pto-cad-depth-val');
+    if(lbl)lbl.textContent=`${d.toFixed(1)} м`;
+    return;
+  }
+  if(t.dataset.smrField&&state.smr){state.smr[t.dataset.smrField]=t.value;scheduleSmrSave();return;}
+  if(t.dataset.smrNum&&state.smr){state.smr[t.dataset.smrNum]=Number(t.value)||0;scheduleSmrSave();return;}
   if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.id==='pto-arch-search'){state.archiveQuery=t.value;render();const el=root.querySelector('#pto-arch-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
   if(t.dataset.qAnswer){state.answers[t.dataset.qAnswer]=t.value;saveQuestionnaire();}
@@ -2932,6 +3502,7 @@ root.ptoSnapshot=()=>({page:state.page,tab:state.tab,selected:state.selected,pro
 loadArchiveFromServer();
 loadQuestionnaire();
 loadBitrixTasks();
+loadSmrFromServer();
 render();
 })();
 </script>
@@ -3240,6 +3811,31 @@ render();
 #pto-prototype .pto-gnb-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
 #pto-prototype .pto-gnb-row input[type=range]{flex:1;min-width:140px;accent-color:var(--pto-blue)}
 #pto-prototype .pto-code-box{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--pto-bg);border:1px solid var(--pto-line);font-family:var(--font-mono);font-size:11px;overflow-x:auto;white-space:pre}
+
+/* === v1.1 Level 4: Interactive AutoCAD Plan/Profile (Queue 5) & Field SMR (Queue 3) === */
+#pto-prototype .pto-cad-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+#pto-prototype .pto-cad-select{font:inherit;font-size:12px;padding:6px 10px;border:1px solid var(--pto-line);border-radius:7px;background:var(--pto-surface);color:var(--pto-ink)}
+#pto-prototype .pto-cad-canvas-wrap{position:relative;border:1px solid var(--pto-line);border-radius:10px;background:light-dark(#f8fafc,#111827);overflow:hidden;user-select:none;touch-action:none}
+#pto-prototype .pto-cad-svg{display:block;width:100%;height:310px}
+#pto-prototype .pto-profile-svg{display:block;width:100%;height:265px}
+#pto-prototype .pto-cad-vertex{cursor:grab;transition:r .12s ease}
+#pto-prototype .pto-cad-vertex:hover{filter:brightness(1.12)}
+#pto-prototype .pto-cad-seg-hit{cursor:pointer}
+#pto-prototype .pto-cad-seg-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#pto-prototype .pto-cad-seg-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-ink);font-size:11px;cursor:pointer}
+#pto-prototype .pto-cad-seg-btn[data-method=gnb]{background:var(--pto-amber-fill);border-color:color-mix(in srgb,var(--pto-amber) 45%,transparent);color:var(--pto-amber)}
+#pto-prototype .pto-cad-seg-btn[data-method=trench]{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 40%,transparent);color:var(--pto-blue)}
+#pto-prototype .pto-cad-hint{font-size:11px;color:var(--pto-muted);margin-top:8px}
+#pto-prototype .pto-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+#pto-prototype .pto-photo-card{border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);overflow:hidden;display:flex;flex-direction:column}
+#pto-prototype .pto-photo-thumb{width:100%;height:110px;object-fit:cover;background:var(--pto-surface);display:grid;place-items:center;font-size:11px;color:var(--pto-muted)}
+#pto-prototype .pto-photo-meta{padding:7px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px}
+#pto-prototype .pto-photo-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:var(--pto-ink);text-decoration:none}
+#pto-prototype .pto-photo-name:hover{color:var(--pto-blue);text-decoration:underline}
+#pto-prototype .pto-smr-gnb-list{display:flex;flex-direction:column;gap:6px}
+#pto-prototype .pto-smr-gnb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
+#pto-prototype .pto-smr-gnb-row label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0}
+#pto-prototype .pto-smr-gnb-row input[type=checkbox]{accent-color:var(--pto-green);width:15px;height:15px}
 
 </style>
 <script>

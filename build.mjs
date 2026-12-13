@@ -30,6 +30,12 @@ html = replaceExact(
 );
 html = replaceExact(
   html,
+  "img-src blob: data:",
+  "img-src 'self' blob: data:",
+  'CSP img-src'
+);
+html = replaceExact(
+  html,
   "connect-src blob: data:;",
   "connect-src 'self' blob: data:;",
   'CSP connect-src'
@@ -62,15 +68,19 @@ html = replaceExact(
 );
 html = replaceExact(
   html,
-  `<button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
-  `<button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>`,
-  'add smeta nav item'
+  `        <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
+  `        <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
+        <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
+  'add stage 1-3 nav items'
 );
 html = replaceExact(
   html,
   `<footer class="pto-footer"><span>Битрикс24, сетевые папки и Excel не подключены</span><span>Версия интерфейса 0.3</span></footer>`,
-  `<footer class="pto-footer"><span>ООО «ПРАНА» · Очереди 1–4 (ИТД, конструктор 125 вкл., ГРАНД-Смета, On-Premise Z:\\ + Битрикс24)</span><span>Версия 1.0</span></footer>`,
+  `<footer class="pto-footer"><span>ООО «ПРАНА» · Полный цикл (Очереди 0–5: AutoCAD DXF, Факт СМР, ГРАНД-Смета, ИТД 125 вкл., On-Premise)</span><span>Версия 1.1</span></footer>`,
   'footer text'
 );
 
@@ -314,6 +324,31 @@ const studioCss = `
 #pto-prototype .pto-gnb-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
 #pto-prototype .pto-gnb-row input[type=range]{flex:1;min-width:140px;accent-color:var(--pto-blue)}
 #pto-prototype .pto-code-box{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--pto-bg);border:1px solid var(--pto-line);font-family:var(--font-mono);font-size:11px;overflow-x:auto;white-space:pre}
+
+/* === v1.1 Level 4: Interactive AutoCAD Plan/Profile (Queue 5) & Field SMR (Queue 3) === */
+#pto-prototype .pto-cad-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+#pto-prototype .pto-cad-select{font:inherit;font-size:12px;padding:6px 10px;border:1px solid var(--pto-line);border-radius:7px;background:var(--pto-surface);color:var(--pto-ink)}
+#pto-prototype .pto-cad-canvas-wrap{position:relative;border:1px solid var(--pto-line);border-radius:10px;background:light-dark(#f8fafc,#111827);overflow:hidden;user-select:none;touch-action:none}
+#pto-prototype .pto-cad-svg{display:block;width:100%;height:310px}
+#pto-prototype .pto-profile-svg{display:block;width:100%;height:265px}
+#pto-prototype .pto-cad-vertex{cursor:grab;transition:r .12s ease}
+#pto-prototype .pto-cad-vertex:hover{filter:brightness(1.12)}
+#pto-prototype .pto-cad-seg-hit{cursor:pointer}
+#pto-prototype .pto-cad-seg-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#pto-prototype .pto-cad-seg-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-ink);font-size:11px;cursor:pointer}
+#pto-prototype .pto-cad-seg-btn[data-method=gnb]{background:var(--pto-amber-fill);border-color:color-mix(in srgb,var(--pto-amber) 45%,transparent);color:var(--pto-amber)}
+#pto-prototype .pto-cad-seg-btn[data-method=trench]{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 40%,transparent);color:var(--pto-blue)}
+#pto-prototype .pto-cad-hint{font-size:11px;color:var(--pto-muted);margin-top:8px}
+#pto-prototype .pto-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+#pto-prototype .pto-photo-card{border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);overflow:hidden;display:flex;flex-direction:column}
+#pto-prototype .pto-photo-thumb{width:100%;height:110px;object-fit:cover;background:var(--pto-surface);display:grid;place-items:center;font-size:11px;color:var(--pto-muted)}
+#pto-prototype .pto-photo-meta{padding:7px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px}
+#pto-prototype .pto-photo-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:var(--pto-ink);text-decoration:none}
+#pto-prototype .pto-photo-name:hover{color:var(--pto-blue);text-decoration:underline}
+#pto-prototype .pto-smr-gnb-list{display:flex;flex-direction:column;gap:6px}
+#pto-prototype .pto-smr-gnb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
+#pto-prototype .pto-smr-gnb-row label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0}
+#pto-prototype .pto-smr-gnb-row input[type=checkbox]{accent-color:var(--pto-green);width:15px;height:15px}
 `;
 
 html = replaceExact(

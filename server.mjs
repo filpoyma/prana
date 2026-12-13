@@ -498,6 +498,89 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // === Level 4 API: Queue 5 (AutoCAD DXF Export) & Queue 3 (Field SMR Persistence) ===
+    if (method === 'POST' && pathname === '/api/pilot/export-dxf') {
+      const body = await readJsonBody(req, 512 * 1024);
+      const tmpIn = path.join(TMP_DIR, `dxf_in_${process.pid}_${Date.now()}.json`);
+      const tmpOut = path.join(TMP_DIR, `dxf_out_${process.pid}_${Date.now()}.dxf`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        await runPilotEngine(['export-dxf', tmpIn, tmpOut]);
+        const outBuf = await fsp.readFile(tmpOut);
+        const safeCode = String(body?.projectCode || '18_9_1').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_').slice(0, 40);
+        const fileName = `${safeCode}_Трасса_и_профиль.dxf`;
+        res.writeHead(200, {
+          'Content-Type': 'application/dxf; charset=utf-8',
+          'Content-Length': outBuf.length,
+          'Content-Disposition': `attachment; filename="TRASSA_PROFIL.dxf"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(outBuf);
+      } finally {
+        await Promise.allSettled([fsp.unlink(tmpIn), fsp.unlink(tmpOut)]);
+      }
+    }
+
+    if (pathname === '/api/smr') {
+      const smrFile = path.join(DATA_DIR, 'smr.json');
+      const defaultSmr = {
+        objectCode: '18/9/1_25050350-ГСН',
+        foreman: 'Игнатьев А.В. (НОСТРОЙ С-64-318961)',
+        weldingSub: 'ИП Шевченко В.В. · сварщик Горбунов С.В.',
+        gnbSub: 'ИП Беспалов М.Н. · приказ №1/2/П от 12.01.2026',
+        deliveryDate: '2026-04-22',
+        pe63Batch: 'Партия №04-22/63 (Полипластик, бухта 250 м)',
+        pe160Batch: 'Партия №07-25/160 (Полипластик, отрезки 12 м)',
+        grpshSerial: '051351',
+        grpshRegulators: 'РДНК-400М зав. №05280; №05281 (ООО «Эльтон»)',
+        jointsZn: 28,
+        jointsButt: 14,
+        jointsSteel: 12,
+        jointsRk: 12,
+        deviations: 'По факту СМР прокол ВД 3-4 углублён на 0,35 м из-за действующего водопровода. Внесено в v4 после СМР.',
+        gnbCrossings: [
+          { id: 'vd-1', line: 'ВД', label: 'Прокол ВД 1–2 (котл. 1–2)', length: 38.5, depth: 2.4, done: true },
+          { id: 'vd-2', line: 'ВД', label: 'Прокол ВД 2–3 (котл. 2–3)', length: 34.0, depth: 2.5, done: true },
+          { id: 'vd-3', line: 'ВД', label: 'Прокол ВД 3–4 (водопровод)', length: 36.2, depth: 2.85, done: true },
+          { id: 'vd-4', line: 'ВД', label: 'Прокол ВД 4–5 (дорога)', length: 35.1, depth: 2.6, done: true },
+          { id: 'vd-5', line: 'ВД', label: 'Прокол ВД 5–6 (котл. 5–6)', length: 34.8, depth: 2.4, done: true },
+          { id: 'vd-6', line: 'ВД', label: 'Прокол ВД 6–7 (подход ГРПШ)', length: 35.2, depth: 2.3, done: true },
+          { id: 'nd-1', line: 'НД', label: 'Прокол НД 1–2 (Ø160)', length: 44.0, depth: 2.5, done: true },
+          { id: 'nd-2', line: 'НД', label: 'Прокол НД 2–3 (Ø160)', length: 43.2, depth: 2.6, done: true },
+          { id: 'nd-3', line: 'НД', label: 'Прокол НД 3–4 (Ø160)', length: 42.8, depth: 2.7, done: true },
+          { id: 'nd-4', line: 'НД', label: 'Прокол НД 5–6 (Ø160)', length: 43.5, depth: 2.5, done: false },
+          { id: 'nd-5', line: 'НД', label: 'Прокол НД 6–7 (Ø160)', length: 43.8, depth: 2.4, done: false },
+        ],
+        photos: [],
+        updatedAt: null,
+      };
+      if (method === 'GET') {
+        try {
+          const raw = await fsp.readFile(smrFile, 'utf8');
+          return sendJson(res, 200, { ok: true, smr: { ...defaultSmr, ...JSON.parse(raw) } });
+        } catch {
+          return sendJson(res, 200, { ok: true, smr: defaultSmr });
+        }
+      }
+      if (method === 'PUT') {
+        let body;
+        try {
+          body = await readJsonBody(req, 256 * 1024);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body' });
+        }
+        const incoming = body?.smr && typeof body.smr === 'object' ? body.smr : body;
+        if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+          return sendJson(res, 400, { error: 'Invalid SMR payload' });
+        }
+        const saved = { ...defaultSmr, ...incoming, updatedAt: new Date().toISOString() };
+        const tmp = `${smrFile}.${process.pid}.${Date.now()}.tmp`;
+        await fsp.writeFile(tmp, JSON.stringify(saved, null, 2), 'utf8');
+        await fsp.rename(tmp, smrFile);
+        return sendJson(res, 200, { ok: true, smr: saved });
+      }
+    }
+
     if (pathname === '/api/integrations/bitrix24') {
       const b24File = path.join(DATA_DIR, 'bitrix-tasks.json');
       const readTasks = async () => {
