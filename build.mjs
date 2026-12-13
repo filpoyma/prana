@@ -68,14 +68,19 @@ html = replaceExact(
 );
 html = replaceExact(
   html,
-  `        <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
-  `        <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
+  `        <button type="button" class="pto-nav cursor-interaction" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
         <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
-  'add stage 1-3 nav items'
+  `        <button type="button" class="pto-nav cursor-interaction is-active" data-page="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Дашборд</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
+  'add dashboard and stage 1-3 nav items'
 );
 html = replaceExact(
   html,
@@ -349,6 +354,33 @@ const studioCss = `
 #pto-prototype .pto-smr-gnb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-bg);font-size:12px}
 #pto-prototype .pto-smr-gnb-row label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0}
 #pto-prototype .pto-smr-gnb-row input[type=checkbox]{accent-color:var(--pto-green);width:15px;height:15px}
+
+/* === v1.2 Unified 4-Stage Executive Dashboard === */
+#pto-prototype .pto-dash-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:1180px){#pto-prototype .pto-dash-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#pto-prototype .pto-dash-flow{grid-template-columns:1fr}}
+#pto-prototype .pto-stage-card{display:flex;flex-direction:column;border:1px solid var(--pto-line);border-radius:12px;background:var(--pto-surface);overflow:hidden;border-top:3px solid var(--stage-accent,var(--pto-blue))}
+#pto-prototype .pto-stage-card[data-stage="1"]{--stage-accent:#2563eb}
+#pto-prototype .pto-stage-card[data-stage="2"]{--stage-accent:#d97706}
+#pto-prototype .pto-stage-card[data-stage="3"]{--stage-accent:#7c3aed}
+#pto-prototype .pto-stage-card[data-stage="4"]{--stage-accent:#16a34a}
+#pto-prototype .pto-stage-head{padding:13px 14px 10px;border-bottom:1px solid var(--pto-line);display:flex;flex-direction:column;gap:5px}
+#pto-prototype .pto-stage-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#pto-prototype .pto-stage-num{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--stage-accent,var(--pto-blue))}
+#pto-prototype .pto-stage-title{font-size:15px;font-weight:600;color:var(--pto-ink);margin:0}
+#pto-prototype .pto-stage-sub{font-size:11px;color:var(--pto-muted);line-height:1.35}
+#pto-prototype .pto-stage-body{padding:12px 14px;display:flex;flex-direction:column;gap:9px;flex:1}
+#pto-prototype .pto-stage-metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#pto-prototype .pto-stage-metric{padding:7px 8px;border-radius:7px;background:var(--pto-bg);border:1px solid var(--pto-line)}
+#pto-prototype .pto-stage-metric span{display:block;font-size:10px;color:var(--pto-muted)}
+#pto-prototype .pto-stage-metric strong{display:block;font-size:12px;font-weight:600;color:var(--pto-ink);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pto-prototype .pto-stage-foot{padding:10px 14px 12px;border-top:1px solid var(--pto-line);background:color-mix(in srgb,var(--pto-bg) 55%,var(--pto-surface));display:flex;flex-wrap:wrap;gap:6px}
+#pto-prototype .pto-stage-foot .pto-button{padding:6px 10px;font-size:11.5px}
+#pto-prototype .pto-dash-maps-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--pto-line)}
+#pto-prototype .pto-dash-maps-row:last-child{border-bottom:0}
+#pto-prototype .rv-map-quick-pills{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#pto-prototype .rv-map-pill{padding:5px 9px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-muted);font-size:11px;font-weight:500;cursor:pointer}
+#pto-prototype .rv-map-pill.is-active{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 40%,transparent);color:var(--pto-blue);font-weight:600}
 `;
 
 html = replaceExact(
@@ -369,8 +401,8 @@ let attachTargetNodeId = null, uploadingNodeId = null, spacePanPrevMode = null, 
 let sseConnected = false, sseSource = null, pendingRemotePull = false, pullingRemote = false;
 const clientId = uid('tab');
 const urlMapParam = new URLSearchParams(location.search).get('map');
-let currentMapId = urlMapParam || 'main';
-let mapsList = [{ id: 'main', name: 'Основная карта', rev: 0 }];
+let currentMapId = urlMapParam || 'prana-e2e';
+let mapsList = [{ id: 'prana-e2e', name: 'ООО ПРАНА · Сквозной процесс (4 этапа)', rev: 0 }];
 
 const docFileInput = document.createElement('input');
 docFileInput.type = 'file';
@@ -618,6 +650,13 @@ async function switchMap(nextMapId){
   }
 }
 
+app.rvOpenMap = async (mapId) => {
+  app.ptoNavigate('logic');
+  if(mapId && mapId !== currentMapId){
+    await switchMap(mapId);
+  }
+};
+
 async function initServerSync(){
   try {
     const res = await fetch('/api/state?map=' + encodeURIComponent(currentMapId), { cache: 'no-store' });
@@ -626,7 +665,7 @@ async function initServerSync(){
     if(Array.isArray(data.maps) && data.maps.length) mapsList = data.maps;
     if(data.id){
       currentMapId = data.id;
-      syncUrlMapParam(currentMapId);
+      if(urlMapParam) syncUrlMapParam(currentMapId);
     }
     if(data && data.state){
       db = loadDb(data.state);
@@ -837,8 +876,17 @@ function cardSublistHtml(n){
 
 function mapBarHtml(){
   const cur = currentMapObj();
+  const quickLabels = {
+    'prana-e2e': 'Все 4 этапа',
+    'prana-itd-1891': 'Этап 4 · ИТД 18/9/1',
+    'main': 'Основная карта',
+  };
+  const quickPills = mapsList.slice(0, 4).map(m =>
+    \`<button type="button" class="rv-map-pill cursor-interaction \${m.id === cur.id ? 'is-active' : ''}" data-rv-switch-map="\${esc(m.id)}">\${esc(quickLabels[m.id] || m.name)}</button>\`
+  ).join('');
   return \`<div class="rv-map-bar" aria-label="Управление картами">
     <span class="rv-map-bar-label">Карта:</span>
+    <div class="rv-map-quick-pills">\${quickPills}</div>
     <select id="rv-map-select" class="rv-map-select" aria-label="Выбрать карту">\${mapsList.map(m => \`<option value="\${esc(m.id)}" \${m.id === cur.id ? 'selected' : ''}>\${esc(m.name)}</option>\`).join('')}</select>
     <div class="rv-map-bar-actions">
       <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-modal"><i data-lucide="copy" aria-hidden="true"></i>Копировать карту</button>
@@ -1651,6 +1699,13 @@ app.addEventListener('change', e => {
   }
 });
 
+app.addEventListener('click', e => {
+  const pill = e.target.closest('[data-rv-switch-map]');
+  if(pill){
+    switchMap(pill.dataset.rvSwitchMap);
+  }
+});
+
 app.addEventListener('keydown', e => {
   if(e.key === 'Enter' && e.target.id === 'rv-sub-new'){
     e.preventDefault();
@@ -2234,7 +2289,7 @@ toolbarRender();persist();app.ptoNavigate('logic');`,
   `${studioJs}
 ensureLayoutV4();
 toolbarRender();
-app.ptoNavigate('logic');
+app.ptoNavigate(urlMapParam ? 'logic' : 'dashboard');
 initServerSync();`,
   'inject studioJs'
 );

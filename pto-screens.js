@@ -91,7 +91,7 @@ const defaultDocs=[
 let docs=JSON.parse(JSON.stringify(defaultDocs));
 
 const state={
-  page:'logic',
+  page:new URLSearchParams(location.search).get('map')?'logic':'dashboard',
   tab:'source',
   selected:docs[0].id,
   archiveFilter:'all',
@@ -277,7 +277,7 @@ async function loadArchiveFromServer(){
     if(Array.isArray(data.items)){
       state.archiveItems=data.items;
       state.archiveLoaded=true;
-      if(state.page==='archive'||state.page==='task')render();
+      if(state.page==='archive'||state.page==='task'||state.page==='dashboard')render();
     }
   }catch{}
 }
@@ -450,7 +450,7 @@ async function loadQuestionnaire(){
     if(data&&data.answers&&typeof data.answers==='object'){
       state.answers=data.answers;
       state.qSync='saved';
-      if(state.page==='plan')render();
+      if(state.page==='plan'||state.page==='dashboard')render();
     }
   }catch{}
 }
@@ -476,7 +476,7 @@ async function loadBitrixTasks(){
     const data=await res.json();
     if(Array.isArray(data.tasks)){
       state.b24Tasks=data.tasks;
-      if(state.page==='plan')render();
+      if(state.page==='plan'||state.page==='dashboard')render();
     }
   }catch{}
 }
@@ -714,7 +714,7 @@ async function loadSmrFromServer(){
     if(data.ok&&data.smr){
       state.smr=data.smr;
       state.smrSync='saved';
-      if(state.page==='smr')render();
+      if(state.page==='smr'||state.page==='dashboard')render();
     }
   }catch{}
 }
@@ -801,10 +801,162 @@ function sendSmrToPto(){
 
 function render(){
   root.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('is-active',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false');});
-  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{projects:'ООО «ПРАНА» / Объекты',cad:`Очередь 5 · Проектирование AutoCAD (${state.projectCode})`,smr:`Очередь 3 · Факт СМР (${state.projectCode})`,archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
-  main.innerHTML=state.page==='task'?task():state.page==='projects'?projects():state.page==='cad'?cad():state.page==='smr'?smr():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
+  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{dashboard:`ООО «ПРАНА» / Дашборд · Все 4 этапа (${state.projectCode})`,projects:'ООО «ПРАНА» / Объекты',cad:`Очередь 5 · Проектирование AutoCAD (${state.projectCode})`,smr:`Очередь 3 · Факт СМР (${state.projectCode})`,archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
+  main.innerHTML=state.page==='dashboard'?dashboard():state.page==='task'?task():state.page==='projects'?projects():state.page==='cad'?cad():state.page==='smr'?smr():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
   root.dispatchEvent(new CustomEvent('pto:render',{detail:{page:state.page,tab:state.tab}}));
   if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:16,height:16}});
+}
+
+function dashboard(){
+  const cadM=computeCadMetrics();
+  const s=state.smr;
+  const gnbs=s?.gnbCrossings||[];
+  const smrDone=gnbs.filter(g=>g.done).length;
+  const smrTotal=gnbs.length||11;
+  const smrPct=Math.round((smrDone/Math.max(1,smrTotal))*100);
+  const smrMeters=Math.round(gnbs.filter(g=>g.done).reduce((a,g)=>a+Number(g.length||0),0)*10)/10;
+  const smrPhotos=s?.photos?.length||0;
+  const smetaCount=state.smetaItems.length;
+  const smetaRev=state.smetaItems.filter(x=>x.needsReview).length;
+  const est=estimateVisibleTabs();
+  const itdPct=Math.round((packCount()/totalPackItems())*100);
+  const archCount=state.archiveItems.length||88;
+  const answeredQ=Object.values(state.answers||{}).filter(v=>String(v||'').trim()).length;
+
+  return `<div class="pto-heading"><div><div class="pto-eyebrow">ЕДИНЫЙ ДАШБОРД · ООО «ПРАНА» · ВСЕ 4 ЭТАПА</div><h1>${esc(state.projectCode)} · г. Маркс, ул. Дорожная, з/у 8</h1><p class="pto-subtitle">Сквозное управление газопроводом от плана трассы в AutoCAD до выпуска комплекта ИТД (125 вкладок Excel + Акты верификации Word).</p></div><div class="pto-actions" style="margin:0">${pill('Полный цикл · Очереди 0–5','green')}<button type="button" class="pto-button primary cursor-interaction" data-dash-map="prana-e2e">Открыть карту 4 этапов →</button></div></div>
+
+  <div class="pto-kpis">${[
+    ['Этап 1 · Трасса CAD',`${cadM.totalLen} м (${cadM.gnbCount} ГНБ)`],
+    ['Этап 2 · Факт СМР',`${smrDone} / ${smrTotal} ГНБ · ${smrPhotos} фото`],
+    ['Этап 3 · ГРАНД-Смета',smetaCount?`${smetaCount} поз. ВОР`:'75 поз. ВОР (готов)'],
+    ['Этап 4 · ИТД ПТО',`${packCount()} / ${totalPackItems()} · ${est.visible}/125 вкл.`]
+  ].map(([t,n])=>`<div class="pto-kpi"><strong>${n}</strong><span>${t}</span></div>`).join('')}</div>
+
+  <div class="pto-dash-flow">
+    <section class="pto-stage-card" data-stage="1">
+      <div class="pto-stage-head">
+        <div class="pto-stage-top"><span class="pto-stage-num">Этап 1 · Очередь 5</span>${pill('AutoCAD DXF','blue')}</div>
+        <h2 class="pto-stage-title">Проектирование</h2>
+        <div class="pto-stage-sub">ИГИ → план трассы → автопрофиль, расчёт земляных работ и ВОР</div>
+      </div>
+      <div class="pto-stage-body">
+        <div class="pto-stage-metrics">
+          <div class="pto-stage-metric"><span>Длина трассы</span><strong>${cadM.totalLen} м</strong></div>
+          <div class="pto-stage-metric"><span>Диаметр</span><strong>ПЭ Ø${esc(state.cad.diameter)}×${esc(state.cad.wall)}</strong></div>
+          <div class="pto-stage-metric"><span>ГНБ / Траншея</span><strong>${cadM.gnbCount} шт. / ${cadM.trenchLen} м</strong></div>
+          <div class="pto-stage-metric"><span>Выемка грунта</span><strong>${(cadM.mechExcav+cadM.manualExcav).toFixed(1)} м³</strong></div>
+        </div>
+        <div class="pto-small">План и продольный профиль готовы к выгрузке</div>
+        <div class="pto-progress"><div style="width:100%"></div></div>
+      </div>
+      <div class="pto-stage-foot">
+        <button type="button" class="pto-button primary cursor-interaction" data-page="cad">Открыть CAD →</button>
+        ${button(state.genBusy==='dxf'?'DXF…':'Скачать .dxf','cad-export-dxf','',!!state.genBusy)}
+        ${button('ВОР → Смета','cad-to-smeta')}
+      </div>
+    </section>
+
+    <section class="pto-stage-card" data-stage="2">
+      <div class="pto-stage-head">
+        <div class="pto-stage-top"><span class="pto-stage-num">Этап 2 · Очередь 3</span>${pill(`${smrPct}% ГНБ`,smrPct===100?'green':'amber')}</div>
+        <h2 class="pto-stage-title">Строительство (СМР)</h2>
+        <div class="pto-stage-sub">Фактические партии, 11 ГНБ, сварка, фотофиксация и отклонения для v4</div>
+      </div>
+      <div class="pto-stage-body">
+        <div class="pto-stage-metrics">
+          <div class="pto-stage-metric"><span>Проколы ГНБ</span><strong>${smrDone} из ${smrTotal} (${smrMeters} м)</strong></div>
+          <div class="pto-stage-metric"><span>Стыки ЗН / встык</span><strong>${s?.jointsZn||28} / ${s?.jointsButt||14}</strong></div>
+          <div class="pto-stage-metric"><span>Зав. № ГРПШ</span><strong>№${esc(s?.grpshSerial||state.grpshSerial)}</strong></div>
+          <div class="pto-stage-metric"><span>Дата поставки</span><strong>${fmt(s?.deliveryDate||state.purchaseDate)}</strong></div>
+        </div>
+        <div class="pto-small">Выполнение проколов ГНБ: ${smrDone} из ${smrTotal}</div>
+        <div class="pto-progress"><div style="width:${smrPct}%"></div></div>
+      </div>
+      <div class="pto-stage-foot">
+        <button type="button" class="pto-button primary cursor-interaction" data-page="smr">Открыть СМР →</button>
+        ${button('Факт → в ПТО','smr-to-pto')}
+      </div>
+    </section>
+
+    <section class="pto-stage-card" data-stage="3">
+      <div class="pto-stage-head">
+        <div class="pto-stage-top"><span class="pto-stage-num">Этап 3 · Очередь 4</span>${pill(smetaCount?`${smetaCount} строк`:'Готово к разбору',smetaCount?'green':'blue')}</div>
+        <h2 class="pto-stage-title">ГРАНД-Смета</h2>
+        <div class="pto-stage-sub">Нормализация ВОР в.д. + н.д., авторазметка ГЭСН и выгрузка .xlsx</div>
+      </div>
+      <div class="pto-stage-body">
+        <div class="pto-stage-metrics">
+          <div class="pto-stage-metric"><span>Строк ВОР</span><strong>${smetaCount||75} позиций</strong></div>
+          <div class="pto-stage-metric"><span>Авторазметка ГЭСН</span><strong>${smetaCount?smetaCount-smetaRev:'По клику'}</strong></div>
+          <div class="pto-stage-metric"><span>Сметчику</span><strong>${smetaCount?smetaRev:'Контроль расценок'}</strong></div>
+          <div class="pto-stage-metric"><span>Формат импорта</span><strong>Excel .xlsx</strong></div>
+        </div>
+        <div class="pto-small">${smetaCount?'Таблица нормализована и готова к экспорту':'Нажмите «Открыть Смету» или скачайте .xlsx'}</div>
+        <div class="pto-progress"><div style="width:${smetaCount?100:50}%"></div></div>
+      </div>
+      <div class="pto-stage-foot">
+        <button type="button" class="pto-button primary cursor-interaction" data-page="smeta">Открыть Смету →</button>
+        ${button(state.genBusy==='smeta'?'XLSX…':'Скачать .xlsx','export-smeta','',!!state.genBusy)}
+      </div>
+    </section>
+
+    <section class="pto-stage-card" data-stage="4">
+      <div class="pto-stage-head">
+        <div class="pto-stage-top"><span class="pto-stage-num">Этап 4 · Очереди 1–2</span>${pill('Приоритет · MVP','green')}</div>
+        <h2 class="pto-stage-title">Исполнительная (ИТД)</h2>
+        <div class="pto-stage-sub">Парсер ВОР, архив ${archCount} файлов, 125 вкладок ИСХОДНИК и Акты №1–3</div>
+      </div>
+      <div class="pto-stage-body">
+        <div class="pto-stage-metrics">
+          <div class="pto-stage-metric"><span>Комплектность</span><strong>${packCount()} из ${totalPackItems()}</strong></div>
+          <div class="pto-stage-metric"><span>Вкладки Excel</span><strong>${est.visible} из 125 (0 #REF!)</strong></div>
+          <div class="pto-stage-metric"><span>Архив Z:\\</span><strong>${archCount} файлов</strong></div>
+          <div class="pto-stage-metric"><span>Акты Word</span><strong>№1, №2, №3 ГРПШ</strong></div>
+        </div>
+        <div class="pto-small">Готовность комплекта ИТД: ${itdPct}%</div>
+        <div class="pto-progress"><div style="width:${itdPct}%"></div></div>
+      </div>
+      <div class="pto-stage-foot">
+        <button type="button" class="pto-button primary cursor-interaction" data-page="task">Открыть ПТО →</button>
+        ${button(state.genBusy==='excel'?'XLS…':'Excel (.xlsx)','download-excel','',!!state.genBusy)}
+        ${button(state.genBusy==='word-all'?'ZIP…':'Акты (.zip)','download-word-all','',!!state.genBusy)}
+      </div>
+    </section>
+  </div>
+
+  <div class="pto-split">
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Визуальные карты процесса (онлайн-холст)</h2>${pill('3 карты · SSE синхронизация','blue')}</div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">ООО ПРАНА · Сквозной процесс (4 этапа)</div><div class="pto-row-desc">Все 4 этапа компании и 6 очередей автоматизации на одной схеме</div></div>
+        <button type="button" class="pto-button primary cursor-interaction" data-dash-map="prana-e2e">Открыть →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Этап 4 · Сборка ИТД (объект 18/9/1)</div><div class="pto-row-desc">Детальная схема ПТО с прикреплёнными PDF (ВОР, Акты верификации, ВИК)</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-itd-1891">Открыть →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Основная карта</div><div class="pto-row-desc">Рабочий черновик процесса со всеми сохранёнными правками</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="main">Открыть →</button>
+      </div>
+    </section>
+
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Контур ООО «ПРАНА» и готовность пилота</h2>${pill('Zero-Cloud · On-Premise','green')}</div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Живой архив сертификатов и паспортов</div><div class="pto-row-desc">Проиндексировано ${archCount} реальных файлов + загрузка новых PDF</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-page="archive">Архив →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Локальный контур Z:\\ и вебхук Битрикс24</div><div class="pto-row-desc">Docker + синхронизация <code>\\fileserver</code> · принято задач Битрикс24: ${state.b24Tasks.length}</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-page="plan">План и ТЗ →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Опросник для встречи и портфель объектов</div><div class="pto-row-desc">Заполнено ответов ТЗ: ${answeredQ} из 9 · объектов в списке: 3</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-page="projects">Объекты →</button>
+      </div>
+    </section>
+  </div>`;
 }
 
 function renderCadPlanSvg(m){
@@ -1205,6 +1357,12 @@ main.addEventListener('pointercancel',()=>{cadDragIdx=-1;});
 
 root.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
+  if(target.dataset.dashMap){
+    const mapId=target.dataset.dashMap;
+    if(typeof root.rvOpenMap==='function')root.rvOpenMap(mapId);
+    else{state.page='logic';render();}
+    return;
+  }
   if(target.dataset.page){state.page=target.dataset.page;if(state.page==='smr'&&!state.smr)loadSmrFromServer();render();return;}
   if(target.dataset.cadSeg!==undefined){
     const idx=Number(target.dataset.cadSeg);
