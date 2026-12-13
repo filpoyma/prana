@@ -926,18 +926,26 @@ function dashboard(){
 
   <div class="pto-split">
     <section class="pto-panel">
-      <div class="pto-panel-head"><h2>Визуальные карты процесса (онлайн-холст)</h2>${pill('3 карты · SSE синхронизация','blue')}</div>
+      <div class="pto-panel-head"><h2>Визуальные карты процесса (онлайн-холст)</h2>${pill('6 карт · SSE синхронизация','blue')}</div>
       <div class="pto-dash-maps-row">
-        <div><div class="pto-row-title">ООО ПРАНА · Сквозной процесс (4 этапа)</div><div class="pto-row-desc">Все 4 этапа компании и 6 очередей автоматизации на одной схеме</div></div>
+        <div><div class="pto-row-title">Все 4 этапа (сквозной процесс)</div><div class="pto-row-desc">Вся компания от ИГИ до подписи ИТД на одной схеме</div></div>
         <button type="button" class="pto-button primary cursor-interaction" data-dash-map="prana-e2e">Открыть →</button>
       </div>
       <div class="pto-dash-maps-row">
-        <div><div class="pto-row-title">Этап 4 · Сборка ИТД (объект 18/9/1)</div><div class="pto-row-desc">Детальная схема ПТО с прикреплёнными PDF (ВОР, Акты верификации, ВИК)</div></div>
-        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-itd-1891">Открыть →</button>
+        <div><div class="pto-row-title">Этап 1 · Проектирование (AutoCAD)</div><div class="pto-row-desc">ИГИ → трасса → профиль → STKS → ВОР → согласование</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage1-cad">Открыть →</button>
       </div>
       <div class="pto-dash-maps-row">
-        <div><div class="pto-row-title">Основная карта</div><div class="pto-row-desc">Рабочий черновик процесса со всеми сохранёнными правками</div></div>
-        <button type="button" class="pto-button cursor-interaction" data-dash-map="main">Открыть →</button>
+        <div><div class="pto-row-title">Этап 2 · Строительство (СМР)</div><div class="pto-row-desc">Поставка, 11 ГНБ, монтаж/сварка, съёмка и правка v4</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage2-smr">Открыть →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Этап 3 · Осмечивание (ГРАНД-Смета)</div><div class="pto-row-desc">Нормализация ВОР, ГЭСН, конъюнктурный анализ и .gsfx</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage3-smeta">Открыть →</button>
+      </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Этап 4 · Сборка ИТД (объект 18/9/1)</div><div class="pto-row-desc">Детальная схема ПТО с PDF, 125 вкладками и Актами №1–3</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-itd-1891">Открыть →</button>
       </div>
     </section>
 

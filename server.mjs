@@ -645,6 +645,31 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { maps: store.maps.map(mapSummary) });
     }
 
+    if (method === 'PUT' && pathname === '/api/maps/reorder') {
+      let body = {};
+      try {
+        body = await readJsonBody(req, 32 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const order = Array.isArray(body?.order) ? body.order.map(String) : [];
+      if (!order.length) return sendJson(res, 400, { error: 'Missing order array' });
+      const byId = new Map(store.maps.map((m) => [m.id, m]));
+      const nextMaps = [];
+      for (const id of order) {
+        const found = byId.get(id);
+        if (found) {
+          nextMaps.push(found);
+          byId.delete(id);
+        }
+      }
+      for (const rem of byId.values()) nextMaps.push(rem);
+      store.maps = nextMaps;
+      await saveStoreAtomic();
+      broadcastSync({ type: 'maps' }, clientId);
+      return sendJson(res, 200, { ok: true, maps: store.maps.map(mapSummary) });
+    }
+
     if (method === 'POST' && pathname === '/api/maps') {
       if (store.maps.length >= MAX_MAPS) {
         return sendJson(res, 400, { error: `Достигнут лимит карт (${MAX_MAPS}). Удалите лишние копии.` });

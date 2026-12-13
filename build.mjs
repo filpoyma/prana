@@ -390,9 +390,15 @@ const studioCss = `
 #pto-prototype .pto-stage-foot .pto-button{padding:6px 10px;font-size:11.5px}
 #pto-prototype .pto-dash-maps-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--pto-line)}
 #pto-prototype .pto-dash-maps-row:last-child{border-bottom:0}
-#pto-prototype .rv-map-quick-pills{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-#pto-prototype .rv-map-pill{padding:5px 9px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-muted);font-size:11px;font-weight:500;cursor:pointer}
-#pto-prototype .rv-map-pill.is-active{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 40%,transparent);color:var(--pto-blue);font-weight:600}
+#pto-prototype .rv-map-quick-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#pto-prototype .rv-map-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);color:var(--pto-muted);font-size:11.5px;font-weight:500;cursor:grab;user-select:none;transition:transform .14s ease,border-color .14s ease,background .14s ease,opacity .14s ease}
+#pto-prototype .rv-map-pill:active{cursor:grabbing}
+#pto-prototype .rv-map-pill-grip{font-size:10px;opacity:.45;letter-spacing:-1px;line-height:1}
+#pto-prototype .rv-map-pill:hover{border-color:color-mix(in srgb,var(--pto-blue) 40%,var(--pto-line));color:var(--pto-ink)}
+#pto-prototype .rv-map-pill.is-active{background:var(--pto-blue-fill);border-color:color-mix(in srgb,var(--pto-blue) 45%,transparent);color:var(--pto-blue);font-weight:600}
+#pto-prototype .rv-map-pill.rv-pill-dragging{opacity:.42;transform:scale(.96)}
+#pto-prototype .rv-map-pill.rv-pill-drop-before{box-shadow:-3px 0 0 0 var(--pto-blue);border-color:var(--pto-blue)}
+#pto-prototype .rv-map-pill.rv-pill-drop-after{box-shadow:3px 0 0 0 var(--pto-blue);border-color:var(--pto-blue)}
 
 /* === v1.3 Fisheye Focus-in-Place Card Expansion, People & Semantic Card Colors === */
 #pto-prototype .rv-map-node{--nc:#2563eb;border-top:4px solid var(--nc);background:color-mix(in srgb,var(--nc) 4.5%,var(--pto-surface));transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .22s ease,box-shadow .22s ease,width .22s ease,border-color .2s ease}
@@ -975,20 +981,18 @@ function mapBarHtml(){
   const cur = currentMapObj();
   const quickLabels = {
     'prana-e2e': 'Все 4 этапа',
+    'prana-stage1-cad': 'Этап 1 · Проектирование',
+    'prana-stage2-smr': 'Этап 2 · СМР',
+    'prana-stage3-smeta': 'Этап 3 · Смета',
     'prana-itd-1891': 'Этап 4 · ИТД 18/9/1',
     'main': 'Основная карта',
   };
-  const order = { 'prana-e2e': 0, 'prana-itd-1891': 1, 'main': 2 };
-  const sorted = [...mapsList].sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9));
-  const useTabs = sorted.length <= 5;
-  const switcherHtml = useTabs
-    ? \`<div class="rv-map-quick-pills" role="tablist" aria-label="Выбор карты">\${sorted.map(m =>
-        \`<button type="button" role="tab" aria-selected="\${m.id === cur.id}" class="rv-map-pill cursor-interaction \${m.id === cur.id ? 'is-active' : ''}" data-rv-switch-map="\${esc(m.id)}">\${esc(quickLabels[m.id] || m.name)}</button>\`
-      ).join('')}</div>\`
-    : \`<select id="rv-map-select" class="rv-map-select" aria-label="Выбрать карту">\${sorted.map(m => \`<option value="\${esc(m.id)}" \${m.id === cur.id ? 'selected' : ''}>\${esc(m.name)}</option>\`).join('')}</select>\`;
+  const tabsHtml = \`<div class="rv-map-quick-pills" role="tablist" aria-label="Карты (перетащите для смены порядка)">\${mapsList.map(m =>
+    \`<button type="button" role="tab" draggable="true" aria-selected="\${m.id === cur.id}" class="rv-map-pill cursor-interaction \${m.id === cur.id ? 'is-active' : ''}" data-rv-switch-map="\${esc(m.id)}" title="Нажмите, чтобы открыть · Потяните, чтобы поменять порядок"><span class="rv-map-pill-grip" aria-hidden="true">⋮⋮</span>\${esc(quickLabels[m.id] || m.name)}</button>\`
+  ).join('')}</div>\`;
   return \`<div class="rv-map-bar" aria-label="Управление картами">
-    <span class="rv-map-bar-label">Карта:</span>
-    \${switcherHtml}
+    <span class="rv-map-bar-label">Карты:</span>
+    \${tabsHtml}
     <div class="rv-map-bar-actions">
       <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-modal"><i data-lucide="copy" aria-hidden="true"></i>Копировать</button>
       <button type="button" class="pto-button cursor-interaction" data-rv-action="rename-map-modal" title="Переименовать карту"><i data-lucide="pencil" aria-hidden="true"></i>Переименовать</button>
@@ -2175,6 +2179,72 @@ app.addEventListener('keydown', e => {
     e.preventDefault();
     modalLayer.querySelector('[data-rv-action="confirm-copy-map"],[data-rv-action="confirm-rename-map"]')?.click();
   }
+});
+
+// Drag-and-drop reorder of map tab pills (persisted on server & synced via SSE)
+let draggingMapId = null;
+app.addEventListener('dragstart', e => {
+  const pill = e.target.closest('.rv-map-pill[data-rv-switch-map]');
+  if(!pill) return;
+  draggingMapId = pill.dataset.rvSwitchMap;
+  pill.classList.add('rv-pill-dragging');
+  if(e.dataTransfer){
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', draggingMapId);
+  }
+});
+app.addEventListener('dragend', () => {
+  draggingMapId = null;
+  app.querySelectorAll('.rv-pill-dragging,.rv-pill-drop-before,.rv-pill-drop-after').forEach(el => {
+    el.classList.remove('rv-pill-dragging', 'rv-pill-drop-before', 'rv-pill-drop-after');
+  });
+});
+app.addEventListener('dragover', e => {
+  if(!draggingMapId) return;
+  const pill = e.target.closest('.rv-map-pill[data-rv-switch-map]');
+  if(!pill || pill.dataset.rvSwitchMap === draggingMapId) return;
+  e.preventDefault();
+  if(e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const r = pill.getBoundingClientRect();
+  const after = (e.clientX - r.left) > r.width / 2;
+  app.querySelectorAll('.rv-pill-drop-before,.rv-pill-drop-after').forEach(el => {
+    if(el !== pill) el.classList.remove('rv-pill-drop-before', 'rv-pill-drop-after');
+  });
+  pill.classList.toggle('rv-pill-drop-before', !after);
+  pill.classList.toggle('rv-pill-drop-after', after);
+});
+app.addEventListener('drop', async e => {
+  if(!draggingMapId) return;
+  const pill = e.target.closest('.rv-map-pill[data-rv-switch-map]');
+  const fromId = draggingMapId;
+  draggingMapId = null;
+  app.querySelectorAll('.rv-pill-dragging,.rv-pill-drop-before,.rv-pill-drop-after').forEach(el => {
+    el.classList.remove('rv-pill-dragging', 'rv-pill-drop-before', 'rv-pill-drop-after');
+  });
+  if(!pill) return;
+  const toId = pill.dataset.rvSwitchMap;
+  if(!toId || toId === fromId) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const r = pill.getBoundingClientRect();
+  const after = (e.clientX - r.left) > r.width / 2;
+  const fromIdx = mapsList.findIndex(m => m.id === fromId);
+  const targetIdx = mapsList.findIndex(m => m.id === toId);
+  if(fromIdx < 0 || targetIdx < 0) return;
+  const [moved] = mapsList.splice(fromIdx, 1);
+  let insertIdx = mapsList.findIndex(m => m.id === toId);
+  if(after) insertIdx++;
+  mapsList.splice(insertIdx, 0, moved);
+  const bar = app.querySelector('.rv-map-bar');
+  if(bar){ bar.outerHTML = mapBarHtml(); refreshIcons(); }
+  try {
+    const res = await fetch('/api/maps/reorder', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Id': clientId },
+      body: JSON.stringify({ order: mapsList.map(m => m.id) }),
+    });
+    if(res.ok) report('Порядок вкладок сохранён.');
+  } catch {}
 });
 
 // Drag-and-drop OS files onto process cards or inspector dropzone
