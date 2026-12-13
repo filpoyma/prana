@@ -581,6 +581,82 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // === Accounting (Бухгалтерия: КС-2/КС-3, УПД поставщиков, субподрядчики, экспорт в 1С .xlsx) ===
+    if (pathname === '/api/accounting') {
+      const accFile = path.join(DATA_DIR, 'accounting.json');
+      const defaultAcc = {
+        objectCode: '18/9/1_25050350-ГСН',
+        customer: 'ПАО «Газпром газораспределение Саратовская область»',
+        contractNum: '№ 25050350-ГСН',
+        contractSum: 2480000,
+        paidFromCustomer: 744000,
+        ksStatus: 'Подготовлены КС-2 / КС-3',
+        ksDate: '2026-07-05',
+        edoStatus: 'Ожидает подписи ИТД',
+        accountingSystem: '1С:Бухгалтерия / 1С:УСО (ЭДО СБИС / Диадок)',
+        updItems: [
+          { id: 'u1', supplier: 'ООО «Полипластик»', docNum: 'УПД №412', date: '2026-04-22', material: 'Труба ПЭ100 SDR11 Ø63×5,8 и Ø160×14,6', amount: 468500, paid: true },
+          { id: 'u2', supplier: 'ООО «Эльтон»', docNum: 'УПД №189', date: '2026-01-13', material: 'ГРПШ-РДНК-400М зав. №051351 (рег. 05280/05281)', amount: 185000, paid: true },
+          { id: 'u3', supplier: 'ТД «ГазКомплект» (Elofit)', docNum: 'УПД №305', date: '2026-04-18', material: 'Отводы эл./св. Ø160/Ø63, муфты ЗН, краны', amount: 112400, paid: true },
+          { id: 'u4', supplier: 'ООО «ЭлектроКабель»', docNum: 'УПД №319', date: '2026-04-20', material: 'Кабель ПуВнг(А)-LS 1×4 (520 м) и лента ЛСГ', amount: 28600, paid: false },
+        ],
+        subcontractors: [
+          { id: 'sc1', name: 'ИП Беспалов М.Н.', work: '11 переходов ГНБ (6 ВД + 5 НД, 431 м)', actNum: 'Акт №14', actDate: '2026-06-20', amount: 645000, actSigned: true, paid: true },
+          { id: 'sc2', name: 'ИП Шевченко В.В.', work: 'Сварка ПЭ (ЗН/встык) и сталь · Горбунов С.В.', actNum: 'Акт №21', actDate: '2026-06-25', amount: 290000, actSigned: true, paid: false },
+          { id: 'sc3', name: 'Лаборатория НК', work: 'ВИК и радиографический контроль (Акт ВИК 18-9-1)', actNum: 'Акт №08', actDate: '2026-06-28', amount: 64000, actSigned: true, paid: true },
+        ],
+        notes: 'Окончательный расчёт (70%) поступает после сдачи подписанной ИТД и закрытия КС-2/КС-3 в ЭДО.',
+        updatedAt: null,
+      };
+      if (method === 'GET') {
+        try {
+          const raw = await fsp.readFile(accFile, 'utf8');
+          return sendJson(res, 200, { ok: true, accounting: { ...defaultAcc, ...JSON.parse(raw) } });
+        } catch {
+          return sendJson(res, 200, { ok: true, accounting: defaultAcc });
+        }
+      }
+      if (method === 'PUT') {
+        let body;
+        try {
+          body = await readJsonBody(req, 256 * 1024);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body' });
+        }
+        const incoming = body?.accounting && typeof body.accounting === 'object' ? body.accounting : body;
+        if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+          return sendJson(res, 400, { error: 'Invalid accounting payload' });
+        }
+        const saved = { ...defaultAcc, ...incoming, updatedAt: new Date().toISOString() };
+        const tmp = `${accFile}.${process.pid}.${Date.now()}.tmp`;
+        await fsp.writeFile(tmp, JSON.stringify(saved, null, 2), 'utf8');
+        await fsp.rename(tmp, accFile);
+        return sendJson(res, 200, { ok: true, accounting: saved });
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/export-accounting') {
+      const body = await readJsonBody(req, 256 * 1024);
+      const tmpIn = path.join(TMP_DIR, `acc_in_${process.pid}_${Date.now()}.json`);
+      const tmpOut = path.join(TMP_DIR, `acc_out_${process.pid}_${Date.now()}.xlsx`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        await runPilotEngine(['export-accounting', tmpIn, tmpOut]);
+        const outBuf = await fsp.readFile(tmpOut);
+        const safeCode = String(body?.accounting?.objectCode || body?.projectCode || '18_9_1').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_').slice(0, 40);
+        const fileName = `${safeCode}_Бухгалтерия_1С_реестр.xlsx`;
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Length': outBuf.length,
+          'Content-Disposition': `attachment; filename="ACCOUNTING_1C.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(outBuf);
+      } finally {
+        await Promise.allSettled([fsp.unlink(tmpIn), fsp.unlink(tmpOut)]);
+      }
+    }
+
     if (pathname === '/api/integrations/bitrix24') {
       const b24File = path.join(DATA_DIR, 'bitrix-tasks.json');
       const readTasks = async () => {

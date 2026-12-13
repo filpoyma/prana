@@ -1155,6 +1155,44 @@ def cmd_export_dxf(payload_json_path: str, out_dxf: str):
     return {"ok": True, "points": len(points), "totalLength": round(pks[-1], 2), "size": Path(out_dxf).stat().st_size}
 
 
+def cmd_export_accounting(payload_json_path: str, out_xlsx: str):
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+    acc = payload.get("accounting") or payload
+    headers = ["Раздел", "Контрагент / Назначение", "Документ", "Дата", "Сумма, ₽", "Статус", "Комментарий для 1С"]
+    rows = []
+    rows.append([
+        "Заказчик",
+        str(acc.get("customer") or "ПАО «Газпром газораспределение СО»"),
+        f"Договор {acc.get('contractNum', '25050350')} / КС-2, КС-3",
+        str(acc.get("ksDate") or ""),
+        float(acc.get("contractSum") or 0),
+        str(acc.get("ksStatus") or "В работе"),
+        f"ЭДО: {acc.get('edoStatus', 'Черновик')} · Оплачено: {acc.get('paidFromCustomer', 0)} ₽",
+    ])
+    for item in acc.get("updItems") or []:
+        rows.append([
+            "Поставка (УПД)",
+            str(item.get("supplier") or ""),
+            f"{item.get('docNum', '')} · {item.get('material', '')}",
+            str(item.get("date") or ""),
+            float(item.get("amount") or 0),
+            "Оплачен" if item.get("paid") else "К оплате",
+            "Привязано к подбору паспортов партий ПТО",
+        ])
+    for sub_c in acc.get("subcontractors") or []:
+        rows.append([
+            "Субподряд",
+            str(sub_c.get("name") or ""),
+            f"{sub_c.get('work', '')} ({sub_c.get('actNum', '')})",
+            str(sub_c.get("actDate") or ""),
+            float(sub_c.get("amount") or 0),
+            "Оплачен" if sub_c.get("paid") else ("Акт подписан" if sub_c.get("actSigned") else "В работе"),
+            "Взаиморасчёты с субподрядчиком (сч. 60)",
+        ])
+    write_simple_xlsx(out_xlsx, "Бухгалтерия 1С", headers, rows)
+    return {"ok": True, "rows": len(rows), "size": Path(out_xlsx).stat().st_size}
+
+
 def main():
     if len(sys.argv) < 2:
         print(json.dumps({"ok": False, "error": "Missing command"}))
@@ -1173,6 +1211,8 @@ def main():
             out = cmd_export_smeta(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
         elif cmd == "export-dxf":
             out = cmd_export_dxf(sys.argv[2], sys.argv[3])
+        elif cmd == "export-accounting":
+            out = cmd_export_accounting(sys.argv[2], sys.argv[3])
         elif cmd == "parse-filename":
             out = {"ok": True, "item": classify_archive_entry(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")}
         else:

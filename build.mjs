@@ -92,6 +92,7 @@ html = replaceExact(
         <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="smeta"><i data-lucide="calculator" aria-hidden="true"></i>ГРАНД-Смета</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="accounting"><i data-lucide="receipt" aria-hidden="true"></i>Бухгалтерия</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
   'add dashboard and stage 1-3 nav items'
 );
@@ -1000,6 +1001,7 @@ function mapBarHtml(){
     'prana-stage2-smr': 'Этап 2 · СМР',
     'prana-stage3-smeta': 'Этап 3 · Смета',
     'prana-itd-1891': 'Этап 4 · ИТД 18/9/1',
+    'prana-stage5-accounting': 'Этап 5 · Бухгалтерия',
     'main': 'Основная карта',
   };
   const tabsHtml = \`<div class="rv-map-quick-pills" role="tablist" aria-label="Карты (перетащите для смены порядка)">\${mapsList.map(m =>

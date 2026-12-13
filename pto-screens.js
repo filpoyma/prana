@@ -156,7 +156,9 @@ const state={
   },
   smr:null,
   smrSync:'idle',
-  smrUploadBusy:false
+  smrUploadBusy:false,
+  accounting:null,
+  accSync:'idle'
 };
 
 const defaultCadTemplate=()=>JSON.parse(JSON.stringify(state.cad));
@@ -799,10 +801,80 @@ function sendSmrToPto(){
   notify(`Факт СМР передан в «Задача ПТО»: поставка ${fmt(state.purchaseDate)}, ГРПШ зав. №${state.grpshSerial}, выполнено ГНБ: ${doneGnb}.`);
 }
 
+let accSaveTimer=null;
+const fmtRub=n=>new Intl.NumberFormat('ru-RU').format(Math.round(Number(n)||0))+' ₽';
+
+async function loadAccountingFromServer(){
+  try{
+    const res=await fetch('/api/accounting',{cache:'no-store'});
+    if(!res.ok)return;
+    const data=await res.json();
+    if(data.ok&&data.accounting){
+      state.accounting=data.accounting;
+      state.accSync='saved';
+      if(state.page==='accounting'||state.page==='dashboard')render();
+    }
+  }catch{}
+}
+
+function scheduleAccountingSave(){
+  if(!state.accounting)return;
+  state.accSync='saving';
+  const b=root.querySelector('#pto-acc-status');
+  if(b)b.textContent='Сохраняем…';
+  clearTimeout(accSaveTimer);
+  accSaveTimer=setTimeout(async()=>{
+    try{
+      const res=await fetch('/api/accounting',{
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({accounting:state.accounting})
+      });
+      if(res.ok){
+        const data=await res.json();
+        if(data.accounting)state.accounting=data.accounting;
+        state.accSync='saved';
+        const el=root.querySelector('#pto-acc-status');
+        if(el)el.textContent='Сохранено на сервере';
+      }
+    }catch{state.accSync='error';}
+  },400);
+}
+
+async function exportAccountingXlsx(){
+  if(!state.accounting)await loadAccountingFromServer();
+  if(!state.accounting)return;
+  state.genBusy='accounting';
+  render();
+  try{
+    const res=await fetch('/api/pilot/export-accounting',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({accounting:state.accounting,projectCode:state.projectCode})
+    });
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`${state.projectCode}_Бухгалтерия_1С_реестр.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    notify(`Реестр для 1С:Бухгалтерии скачан (${Math.round(blob.size/1024)} КБ).`);
+  }catch(err){
+    notify('Не удалось выгрузить .xlsx для 1С: '+err.message);
+  }finally{
+    state.genBusy='';
+    render();
+  }
+}
+
 function render(){
   root.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('is-active',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false');});
-  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{dashboard:`ООО «ПРАНА» / Дашборд · Все 4 этапа (${state.projectCode})`,projects:'ООО «ПРАНА» / Объекты',cad:`Очередь 5 · Проектирование AutoCAD (${state.projectCode})`,smr:`Очередь 3 · Факт СМР (${state.projectCode})`,archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
-  main.innerHTML=state.page==='dashboard'?dashboard():state.page==='task'?task():state.page==='projects'?projects():state.page==='cad'?cad():state.page==='smr'?smr():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
+  root.querySelector('#pto-breadcrumb').textContent=state.page==='task'?`Объекты / ${state.projectCode} (Очереди 1–2)`:{dashboard:`ООО «ПРАНА» / Дашборд · Все этапы (${state.projectCode})`,projects:'ООО «ПРАНА» / Объекты',cad:`Очередь 5 · Проектирование AutoCAD (${state.projectCode})`,smr:`Очередь 3 · Факт СМР (${state.projectCode})`,accounting:`Бухгалтерия · КС-2/КС-3, УПД и 1С (${state.projectCode})`,archive:`Сетевой архив / ${state.archiveItems.length||'88'} файлов`,smeta:`Очередь 4 · ГРАНД-Смета (${state.projectCode})`,plan:'ООО «ПРАНА» / Очереди 0–5 и Локальный контур',logic:'ООО «ПРАНА» / Карта процесса',reviews:'ООО «ПРАНА» / Обсуждение'}[state.page];
+  main.innerHTML=state.page==='dashboard'?dashboard():state.page==='task'?task():state.page==='projects'?projects():state.page==='cad'?cad():state.page==='smr'?smr():state.page==='accounting'?accounting():state.page==='archive'?archive():state.page==='smeta'?smeta():state.page==='logic'?(root.ptoRenderLogic?root.ptoRenderLogic():''):state.page==='reviews'?(root.ptoRenderReviews?root.ptoRenderReviews():''):plan();
   root.dispatchEvent(new CustomEvent('pto:render',{detail:{page:state.page,tab:state.tab}}));
   if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:16,height:16}});
 }
@@ -947,10 +1019,18 @@ function dashboard(){
         <div><div class="pto-row-title">Этап 4 · Сборка ИТД (объект 18/9/1)</div><div class="pto-row-desc">Детальная схема ПТО с PDF, 125 вкладками и Актами №1–3</div></div>
         <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-itd-1891">Открыть →</button>
       </div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Этап 5 · Бухгалтерия и закрытие (КС-2/КС-3, УПД, 1С)</div><div class="pto-row-desc">УПД поставщиков, акты субподрядчиков, ЭДО и выгрузка в 1С</div></div>
+        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage5-accounting">Открыть →</button>
+      </div>
     </section>
 
     <section class="pto-panel">
-      <div class="pto-panel-head"><h2>Контур ООО «ПРАНА» и готовность пилота</h2>${pill('Zero-Cloud · On-Premise','green')}</div>
+      <div class="pto-panel-head"><h2>Контур ООО «ПРАНА» и финансы</h2>${pill('Zero-Cloud · On-Premise','green')}</div>
+      <div class="pto-dash-maps-row">
+        <div><div class="pto-row-title">Бухгалтерия · КС-2/КС-3, УПД и 1С</div><div class="pto-row-desc">${state.accounting?`Договор ${fmtRub(state.accounting.contractSum)} · УПД: ${(state.accounting.updItems||[]).length} · Субподряд: ${(state.accounting.subcontractors||[]).length}`:'Закрывающие акты, взаиморасчёты и выгрузка в 1С'}</div></div>
+        <button type="button" class="pto-button primary cursor-interaction" data-page="accounting">Бухгалтерия →</button>
+      </div>
       <div class="pto-dash-maps-row">
         <div><div class="pto-row-title">Живой архив сертификатов и паспортов</div><div class="pto-row-desc">Проиндексировано ${archCount} реальных файлов + загрузка новых PDF</div></div>
         <button type="button" class="pto-button cursor-interaction" data-page="archive">Архив →</button>
@@ -1167,6 +1247,92 @@ function smr(){
   <div class="pto-bottom"><span class="pto-small">Передача обновит дату поставки, зав. № ГРПШ и число переходов ГНБ в «Задача ПТО»</span>${button('Передать факт СМР в «Задача ПТО» →','smr-to-pto','primary')}</div>`;
 }
 
+function accounting(){
+  const a=state.accounting;
+  if(!a)return `<div class="pto-panel"><div class="pto-panel-body"><p class="pto-small">Загружаем данные бухгалтерии с сервера…</p></div></div>`;
+  const upds=a.updItems||[];
+  const subs=a.subcontractors||[];
+  const updSum=upds.reduce((s,x)=>s+(Number(x.amount)||0),0);
+  const subSum=subs.reduce((s,x)=>s+(Number(x.amount)||0),0);
+  const totalCost=updSum+subSum;
+  const contractSum=Number(a.contractSum)||0;
+  const paidCustomer=Number(a.paidFromCustomer)||0;
+  const margin=contractSum-totalCost;
+  return `<div class="pto-heading"><div><div class="pto-eyebrow">БУХГАЛТЕРИЯ И ФИНАНСЫ · ООО «ПРАНА» · 1С / ЭДО</div><h1>Закрытие объекта ${esc(a.objectCode||state.projectCode)}</h1><p class="pto-subtitle">Контроль КС-2/КС-3 с заказчиком, входящие УПД поставщиков (даты для подбора паспортов в ПТО), расчёты с субподрядчиками и выгрузка в 1С.</p></div><div class="pto-actions" style="margin:0"><span class="pto-pill green" id="pto-acc-status">${state.accSync==='saving'?'Сохраняем…':'Сохранено на сервере'}</span>${button(state.genBusy==='accounting'?'Формируем .xlsx…':'Выгрузить для 1С (.xlsx)','export-accounting','primary',!!state.genBusy)}</div></div>
+
+  <div class="pto-kpis">${[
+    ['Договор с заказчиком',fmtRub(contractSum)],
+    ['Поступило от заказчика',fmtRub(paidCustomer)],
+    ['Затраты (УПД + субподряд)',fmtRub(totalCost)],
+    ['Расчётная маржа объекта',fmtRub(margin)]
+  ].map(([t,n])=>`<div class="pto-kpi"><strong>${n}</strong><span>${t}</span></div>`).join('')}</div>
+
+  <div class="pto-split">
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Закрытие с заказчиком (КС-2, КС-3, ЭДО)</h2>${pill(esc(a.ksStatus||'В работе'),'blue')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-form-grid">
+          <label class="pto-field">Заказчик<input type="text" data-acc-field="customer" value="${esc(a.customer)}"></label>
+          <label class="pto-field">Договор<input type="text" data-acc-field="contractNum" value="${esc(a.contractNum)}"></label>
+          <label class="pto-field">Сумма договора (₽)<input type="number" data-acc-num="contractSum" value="${contractSum}"></label>
+          <label class="pto-field">Получено (аванс / оплата, ₽)<input type="number" data-acc-num="paidFromCustomer" value="${paidCustomer}"></label>
+          <label class="pto-field">Дата КС-2 / КС-3<input type="date" data-acc-field="ksDate" value="${esc(a.ksDate)}"></label>
+          <label class="pto-field">Статус КС-2 / КС-3<select data-acc-field="ksStatus">${['Черновик','Подготовлены КС-2 / КС-3','Отправлены в ЭДО','Подписаны заказчиком','Оплачены полностью'].map(v=>`<option value="${v}" ${a.ksStatus===v?'selected':''}>${v}</option>`).join('')}</select></label>
+          <label class="pto-field">Статус ЭДО (СБИС / Диадок)<select data-acc-field="edoStatus">${['Ожидает подписи ИТД','Отправлено в ЭДО','Подписано ЭЦП','Проведено в 1С'].map(v=>`<option value="${v}" ${a.edoStatus===v?'selected':''}>${v}</option>`).join('')}</select></label>
+          <label class="pto-field">Учётная система<input type="text" data-acc-field="accountingSystem" value="${esc(a.accountingSystem)}"></label>
+        </div>
+        <label class="pto-field" style="margin-top:12px">Комментарий бухгалтерии<textarea class="pto-textarea" data-acc-field="notes">${esc(a.notes)}</textarea></label>
+      </div>
+    </section>
+
+    <section class="pto-panel">
+      <div class="pto-panel-head"><h2>Субподрядчики и акты выполненных работ</h2>${pill(fmtRub(subSum),'amber')}</div>
+      <div class="pto-panel-body">
+        <div class="pto-smr-gnb-list">${subs.map((sc,i)=>`<div class="pto-smr-gnb-row" style="flex-direction:column;align-items:stretch;gap:6px">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+            <div><strong>${esc(sc.name)}</strong><div class="pto-small">${esc(sc.work)} · ${esc(sc.actNum)} от ${fmt(sc.actDate)}</div></div>
+            <strong>${fmtRub(sc.amount)}</strong>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px">
+            <label style="flex:0 0 auto"><input type="checkbox" data-acc-sub="${i}:actSigned" ${sc.actSigned?'checked':''}> Акт подписан</label>
+            <label style="flex:0 0 auto"><input type="checkbox" data-acc-sub="${i}:paid" ${sc.paid?'checked':''}> Оплачено (сч. 60)</label>
+            ${sc.paid?pill('Оплачено','green'):sc.actSigned?pill('К оплате','amber'):pill('В работе','blue')}
+          </div>
+        </div>`).join('')}</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="pto-panel" style="margin-top:16px">
+    <div class="pto-panel-head"><div><h2>Входящие УПД поставщиков (источник дат закупки для ПТО)</h2><div class="pto-small">Нажмите «Дата → в ПТО», чтобы сразу подобрать паспорта партий и сертификаты на дату УПД</div></div>${pill(fmtRub(updSum),'blue')}</div>
+    <div class="pto-vor-table-wrap" style="max-height:360px;margin-top:0;border:0">
+      <table class="pto-vor-table">
+        <thead><tr><th>Документ</th><th>Дата</th><th>Поставщик и материалы</th><th>Сумма</th><th>Оплата</th><th>Связь с ПТО</th></tr></thead>
+        <tbody>${upds.map((u,i)=>`<tr>
+          <td><strong>${esc(u.docNum)}</strong></td>
+          <td>${fmt(u.date)}</td>
+          <td><strong>${esc(u.supplier)}</strong><div class="pto-small">${esc(u.material)}</div></td>
+          <td><strong>${fmtRub(u.amount)}</strong></td>
+          <td><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" data-acc-upd-paid="${i}" ${u.paid?'checked':''}>${u.paid?pill('Оплачен','green'):pill('К оплате','amber')}</label></td>
+          <td><button type="button" class="pto-button ghost cursor-interaction" style="padding:4px 8px;font-size:11px" data-acc-sync-date="${esc(u.date)}">Дата → в ПТО</button></td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div class="pto-panel-body" style="border-top:1px solid var(--pto-line)">
+      <div class="pto-form-grid" style="grid-template-columns:1.2fr .8fr .8fr 1.6fr .8fr auto;align-items:end">
+        <label class="pto-field">Поставщик<input type="text" id="pto-upd-sup" placeholder="ООО «Полипластик»"></label>
+        <label class="pto-field">№ УПД<input type="text" id="pto-upd-num" placeholder="УПД №501"></label>
+        <label class="pto-field">Дата<input type="date" id="pto-upd-date" value="${state.purchaseDate}"></label>
+        <label class="pto-field">Материалы<input type="text" id="pto-upd-mat" placeholder="Трубы / фитинги / арматура"></label>
+        <label class="pto-field">Сумма, ₽<input type="number" id="pto-upd-amt" placeholder="50000"></label>
+        ${button('＋ Добавить УПД','acc-add-upd','primary')}
+      </div>
+    </div>
+  </section>
+
+  <div class="pto-bottom"><span class="pto-small">Синхронизировано с Этапом 3 (Смета) и Этапом 4 (ИТД ПТО)</span><div class="pto-actions" style="margin:0"><button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage5-accounting">Открыть карту Бухгалтерии →</button>${button(state.genBusy==='accounting'?'Формируем .xlsx…':'Выгрузить для 1С (.xlsx)','export-accounting','primary',!!state.genBusy)}</div></div>`;
+}
+
 function task(){
   return `<div class="pto-heading"><div><div class="pto-eyebrow">MVP ОЧЕРЕДИ 1 · ${esc(state.projectCode)} · ООО «ПРАНА»</div><h1>г. Маркс, ул. Дорожная, з/у 8</h1><p class="pto-subtitle">Реальный парсер ВОР (PDF) · живой архив (${state.archiveItems.length||88} файлов) · генерация настоящих Excel (125 вкл.) и Word (.docx)</p></div>${pill(state.handed?'Передано на подпись':state.excelReady?'Excel/Word сформированы':'Рабочий MVP Очереди 1','green')}</div>
   <div class="pto-context"><span>Шифр <strong>${esc(state.projectCode)}</strong></span><span>Утверждён <strong>${esc(state.approvalNum)} от ${fmt(state.sourceDate)}</strong></span><span>Заказчик <strong>ПАО «Газпром газораспределение СО»</strong></span><span>ГРПШ зав. № <strong>${esc(state.grpshSerial)}</strong></span></div>
@@ -1371,7 +1537,17 @@ root.addEventListener('click',e=>{
     else{state.page='logic';render();}
     return;
   }
-  if(target.dataset.page){state.page=target.dataset.page;if(state.page==='smr'&&!state.smr)loadSmrFromServer();render();return;}
+  if(target.dataset.page){state.page=target.dataset.page;if(state.page==='smr'&&!state.smr)loadSmrFromServer();if(state.page==='accounting'&&!state.accounting)loadAccountingFromServer();render();return;}
+  if(target.dataset.accSyncDate){
+    state.purchaseDate=target.dataset.accSyncDate;
+    invalidate();
+    state.page='task';
+    state.tab='certs';
+    render();
+    runLiveMatch(false);
+    notify(`Дата УПД (${fmt(state.purchaseDate)}) передана в «Задача ПТО» — запущен переподбор сертификатов и паспортов.`);
+    return;
+  }
   if(target.dataset.cadSeg!==undefined){
     const idx=Number(target.dataset.cadSeg);
     if(state.cad.segments[idx]){
@@ -1444,6 +1620,21 @@ root.addEventListener('click',e=>{
   if(action==='cad-reset'){state.cad=defaultCadTemplate();render();notify('План трассы сброшен к эталону 18/9/1.');return;}
   if(action==='smr-upload-photo'){smrPhotoInput.click();return;}
   if(action==='smr-to-pto'){sendSmrToPto();return;}
+  if(action==='export-accounting'){exportAccountingXlsx();return;}
+  if(action==='acc-add-upd'&&state.accounting){
+    const sup=root.querySelector('#pto-upd-sup')?.value.trim();
+    const num=root.querySelector('#pto-upd-num')?.value.trim()||'УПД б/н';
+    const dt=root.querySelector('#pto-upd-date')?.value||state.purchaseDate;
+    const mat=root.querySelector('#pto-upd-mat')?.value.trim()||'Материалы по объекту';
+    const amt=Number(root.querySelector('#pto-upd-amt')?.value)||0;
+    if(!sup){notify('Укажите поставщика для добавления УПД.');return;}
+    state.accounting.updItems=state.accounting.updItems||[];
+    state.accounting.updItems.unshift({id:'u-'+Date.now().toString(36),supplier:sup,docNum:num,date:dt,material:mat,amount:amt,paid:false});
+    scheduleAccountingSave();
+    render();
+    notify(`Добавлен ${num} (${sup}) на ${fmtRub(amt)}.`);
+    return;
+  }
   if(action==='test-b24'){sendTestBitrixWebhook();return;}
   if(action==='handoff'){if(!state.fullItdChecked)return;state.handed=true;render();notify('Отмечено завершение задачи ПТО и передача комплекта на подпись.');return;}
 });
@@ -1468,6 +1659,25 @@ root.addEventListener('change',e=>{
     if(state.smr.gnbCrossings?.[idx]){
       state.smr.gnbCrossings[idx].done=t.checked;
       scheduleSmrSave();
+      render();
+    }
+    return;
+  }
+  if(t.dataset.accField&&state.accounting){state.accounting[t.dataset.accField]=t.value;scheduleAccountingSave();render();return;}
+  if(t.dataset.accSub&&state.accounting){
+    const [idx,key]=t.dataset.accSub.split(':');
+    if(state.accounting.subcontractors?.[Number(idx)]){
+      state.accounting.subcontractors[Number(idx)][key]=t.checked;
+      scheduleAccountingSave();
+      render();
+    }
+    return;
+  }
+  if(t.dataset.accUpdPaid!==undefined&&state.accounting){
+    const idx=Number(t.dataset.accUpdPaid);
+    if(state.accounting.updItems?.[idx]){
+      state.accounting.updItems[idx].paid=t.checked;
+      scheduleAccountingSave();
       render();
     }
     return;
@@ -1502,6 +1712,8 @@ root.addEventListener('input',e=>{
   }
   if(t.dataset.smrField&&state.smr){state.smr[t.dataset.smrField]=t.value;scheduleSmrSave();return;}
   if(t.dataset.smrNum&&state.smr){state.smr[t.dataset.smrNum]=Number(t.value)||0;scheduleSmrSave();return;}
+  if(t.dataset.accField&&state.accounting){state.accounting[t.dataset.accField]=t.value;scheduleAccountingSave();return;}
+  if(t.dataset.accNum&&state.accounting){state.accounting[t.dataset.accNum]=Number(t.value)||0;scheduleAccountingSave();return;}
   if(t.dataset.tabGnb){state.tabConfig.gnbCount=Number(t.value);render();return;}
   if(t.id==='pto-arch-search'){state.archiveQuery=t.value;render();const el=root.querySelector('#pto-arch-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
   if(t.dataset.qAnswer){state.answers[t.dataset.qAnswer]=t.value;saveQuestionnaire();}
@@ -1514,5 +1726,6 @@ loadArchiveFromServer();
 loadQuestionnaire();
 loadBitrixTasks();
 loadSmrFromServer();
+loadAccountingFromServer();
 render();
 })();
