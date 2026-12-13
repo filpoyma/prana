@@ -4500,11 +4500,10 @@ async function refreshMapsListFromServer(){
         report('Текущая копия была удалена другим участником — переключено на «' + mapsList[0].name + '».');
         return;
       }
-      const sel = app.querySelector('#rv-map-select');
-      if(sel && !isUserBusyEditing()){
-        sel.innerHTML = mapsList.map(m => `<option value="${esc(m.id)}" ${m.id === currentMapId ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
-        const delBtn = app.querySelector('[data-rv-action="delete-map-modal"]');
-        if(delBtn) delBtn.disabled = mapsList.length <= 1;
+      const bar = app.querySelector('.rv-map-bar');
+      if(bar && !isUserBusyEditing()){
+        bar.outerHTML = mapBarHtml();
+        refreshIcons();
       }
     }
   } catch {}
@@ -4813,15 +4812,19 @@ function mapBarHtml(){
     'prana-itd-1891': 'Этап 4 · ИТД 18/9/1',
     'main': 'Основная карта',
   };
-  const quickPills = mapsList.slice(0, 4).map(m =>
-    `<button type="button" class="rv-map-pill cursor-interaction ${m.id === cur.id ? 'is-active' : ''}" data-rv-switch-map="${esc(m.id)}">${esc(quickLabels[m.id] || m.name)}</button>`
-  ).join('');
+  const order = { 'prana-e2e': 0, 'prana-itd-1891': 1, 'main': 2 };
+  const sorted = [...mapsList].sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9));
+  const useTabs = sorted.length <= 5;
+  const switcherHtml = useTabs
+    ? `<div class="rv-map-quick-pills" role="tablist" aria-label="Выбор карты">${sorted.map(m =>
+        `<button type="button" role="tab" aria-selected="${m.id === cur.id}" class="rv-map-pill cursor-interaction ${m.id === cur.id ? 'is-active' : ''}" data-rv-switch-map="${esc(m.id)}">${esc(quickLabels[m.id] || m.name)}</button>`
+      ).join('')}</div>`
+    : `<select id="rv-map-select" class="rv-map-select" aria-label="Выбрать карту">${sorted.map(m => `<option value="${esc(m.id)}" ${m.id === cur.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
   return `<div class="rv-map-bar" aria-label="Управление картами">
     <span class="rv-map-bar-label">Карта:</span>
-    <div class="rv-map-quick-pills">${quickPills}</div>
-    <select id="rv-map-select" class="rv-map-select" aria-label="Выбрать карту">${mapsList.map(m => `<option value="${esc(m.id)}" ${m.id === cur.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+    ${switcherHtml}
     <div class="rv-map-bar-actions">
-      <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-modal"><i data-lucide="copy" aria-hidden="true"></i>Копировать карту</button>
+      <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-modal"><i data-lucide="copy" aria-hidden="true"></i>Копировать</button>
       <button type="button" class="pto-button cursor-interaction" data-rv-action="rename-map-modal" title="Переименовать карту"><i data-lucide="pencil" aria-hidden="true"></i>Переименовать</button>
       <button type="button" class="pto-button cursor-interaction" data-rv-action="copy-map-link" title="Скопировать ссылку на эту карту"><i data-lucide="link" aria-hidden="true"></i>Ссылка</button>
       <button type="button" class="pto-button rv-delete cursor-interaction" data-rv-action="delete-map-modal" ${mapsList.length <= 1 ? 'disabled' : ''} title="Удалить текущую копию"><i data-lucide="trash-2" aria-hidden="true"></i></button>
