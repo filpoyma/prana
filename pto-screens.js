@@ -91,7 +91,7 @@ const defaultDocs=[
 let docs=JSON.parse(JSON.stringify(defaultDocs));
 
 const state={
-  page:new URLSearchParams(location.search).get('map')?'logic':'dashboard',
+  page:'logic',
   tab:'source',
   selected:docs[0].id,
   archiveFilter:'all',

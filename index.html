@@ -2004,8 +2004,8 @@ html>body{padding:0}</style>
       <div class="pto-brand"><span class="pto-monogram pto-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#edf3ff"/></linearGradient><linearGradient id="prd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ef3038"/><stop offset="100%" stop-color="#c41920"/></linearGradient><linearGradient id="pbl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="pbr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#1e40af"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#pbg)" stroke="#cbd7ec" stroke-width="2.5"/><polygon points="12,26 23,21 23,49 12,49" fill="url(#prd)"/><polygon points="26,13 39,17 39,49 26,49" fill="url(#pbl)"/><polygon points="42,23 52,27 52,49 42,49" fill="url(#pbr)"/><rect x="11" y="51" width="42" height="3.2" rx="1.6" fill="#1e3a8a"/></svg></span><span>ПРАНА<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>
       <div class="pto-nav-label">ПРОЦЕСС И ДОКУМЕНТЫ</div>
       <nav aria-label="Основная навигация">
-        <button type="button" class="pto-nav cursor-interaction is-active" data-page="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Дашборд</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+        <button type="button" class="pto-nav cursor-interaction is-active" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Дашборд</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
         <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
@@ -2252,7 +2252,7 @@ const defaultDocs=[
 let docs=JSON.parse(JSON.stringify(defaultDocs));
 
 const state={
-  page:new URLSearchParams(location.search).get('map')?'logic':'dashboard',
+  page:'logic',
   tab:'source',
   selected:docs[0].id,
   archiveFilter:'all',
@@ -6666,7 +6666,7 @@ app.addEventListener('pto:render', () => {
 
 ensureLayoutV4();
 toolbarRender();
-app.ptoNavigate(urlMapParam ? 'logic' : 'dashboard');
+app.ptoNavigate('logic');
 initServerSync();
 })();
 </script>

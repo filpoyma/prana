@@ -85,8 +85,8 @@ html = replaceExact(
         <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
         <button type="button" class="pto-nav cursor-interaction is-active" data-page="task"><i data-lucide="clipboard-list" aria-hidden="true"></i>Задача ПТО</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
-  `        <button type="button" class="pto-nav cursor-interaction is-active" data-page="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Дашборд</button>
-        <button type="button" class="pto-nav cursor-interaction" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+  `        <button type="button" class="pto-nav cursor-interaction is-active" data-page="logic"><i data-lucide="workflow" aria-hidden="true"></i>Карта процесса</button>
+        <button type="button" class="pto-nav cursor-interaction" data-page="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Дашборд</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="projects"><i data-lucide="building-2" aria-hidden="true"></i>Объекты<span class="pto-nav-count">3</span></button>
         <button type="button" class="pto-nav cursor-interaction" data-page="cad"><i data-lucide="compass" aria-hidden="true"></i>Проектирование</button>
         <button type="button" class="pto-nav cursor-interaction" data-page="smr"><i data-lucide="hard-hat" aria-hidden="true"></i>Факт СМР</button>
@@ -2839,7 +2839,7 @@ toolbarRender();persist();app.ptoNavigate('logic');`,
   `${studioJs}
 ensureLayoutV4();
 toolbarRender();
-app.ptoNavigate(urlMapParam ? 'logic' : 'dashboard');
+app.ptoNavigate('logic');
 initServerSync();`,
   'inject studioJs'
 );
