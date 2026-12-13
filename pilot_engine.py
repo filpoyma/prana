@@ -248,12 +248,14 @@ def cmd_parse_vor(pdf_path: str):
     for idx, raw in enumerate(table_lines):
         if "Количество установок ГНБ" in raw:
             window = "\n".join(table_lines[max(0, idx - 3):min(len(table_lines), idx + 4)])
-            m_g = re.search(r"\bшт\s+(\d{1,2})\b", window)
-            if m_g:
-                gnb_count = int(m_g.group(1))
             pits = re.findall(r"\b\d+-\d+\b", window)
             if pits:
                 gnb_pits = "; ".join(pits)
+                gnb_count = len(pits)
+            else:
+                m_g = re.search(r"\bшт\s+(\d{1,2})\b", window)
+                if m_g:
+                    gnb_count = int(m_g.group(1))
             break
 
     # Second pass: scan lines and group multi-line AutoCAD table rows
