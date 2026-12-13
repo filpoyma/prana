@@ -213,89 +213,135 @@ def cmd_parse_vor(pdf_path: str):
     m_app = re.search(r"Заявитель:\s*([^.\n]+)", full_compact)
     applicant = m_app.group(1).strip() if m_app else ""
 
-    # Parse rows and detect materials
+    # Detect dynamic column X positions from table header ("№ п/п ... Ед. изм. ... Кол-во")
+    col_num_x, col_name_x, col_unit_x, col_qty_x, col_note_x = 26, 36, 114, 125, 140
+    for l in lines[:12]:
+        if "Ед." in l and "Кол-во" in l:
+            u_idx = l.find("Ед.")
+            q_idx = l.find("Кол-во")
+            n_idx = l.find("№")
+            if u_idx > 20 and q_idx > u_idx:
+                col_unit_x = max(20, u_idx - 3)
+                col_qty_x = max(col_unit_x + 6, q_idx - 3)
+                col_note_x = col_qty_x + 14
+            if n_idx > 0:
+                col_num_x = max(0, n_idx - 4)
+                col_name_x = n_idx + 6
+            break
+
+    def slice_col(line: str, x1: int, x2: int) -> str:
+        return line[x1:x2].strip() if len(line) > x1 else ""
+
     rows = []
     section = "Общие"
     gnb_count = 0
     gnb_pits = ""
 
-    # Clean table rows by joining wrapped lines
-    current_row = None
+    # Find indices of each numbered or dashed item inside the table region
+    table_lines = []
     for raw in lines:
-        s = raw.strip()
-        if not s:
-            continue
-        if "Земляные работы" in s:
-            section = "Земляные работы"
-            continue
-        if "Монтаж газопровода высокого давления" in s:
-            section = "Монтаж газопровода высокого давления"
-            pressure = "ВД"
-            continue
-        if "Монтаж газопровода низкого давления" in s:
-            section = "Монтаж газопровода низкого давления"
-            pressure = "НД"
-            continue
-        if any(stop in s for stop in ["Копировал", "Формат A", "Изм.", "Ведомость объемов работ", "Наружный газопровод"]):
-            if current_row:
-                rows.append(current_row)
-                current_row = None
-            continue
+        if any(stop in raw for stop in ["Копировал", "Формат A", "Наружный газопровод", "Ведомость объемов работ"]):
+            break
+        table_lines.append(raw)
 
-        # Match numbered or dashed table row: e.g. "1   Монтаж трубы ...   м   33,4"
-        m_item = re.match(r"^(\d{1,2})\s{2,}(.+?)\s{2,}(м3|м2|м³|м²|м|шт|компл|-)\s+([0-9]+(?:[.,][0-9]+)?|нет)\b", s)
-        if m_item:
-            if current_row:
-                rows.append(current_row)
-            current_row = {
-                "section": section,
-                "num": m_item.group(1),
-                "name": re.sub(r"\s+", " ", m_item.group(2)).strip(),
-                "unit": m_item.group(3),
-                "qty": m_item.group(4).replace(",", "."),
-            }
-            continue
-        m_sub = re.match(r"^[-–]\s*(.+?)\s{2,}(м3|м2|м³|м²|м|шт|компл)\s+([0-9]+(?:[.,][0-9]+)?)\b", s)
-        if m_sub:
-            if current_row:
-                rows.append(current_row)
-            current_row = {
-                "section": section,
-                "num": "—",
-                "name": re.sub(r"\s+", " ", m_sub.group(1)).strip(),
-                "unit": m_sub.group(2),
-                "qty": m_sub.group(3).replace(",", "."),
-            }
-            continue
-
-        # GNB count detection
-        if "Количество установок ГНБ" in s:
-            m_g = re.search(r"шт\s+(\d+)", s)
+    # First pass: extract GNB count reliably (handles centered multi-line AutoCAD cell)
+    for idx, raw in enumerate(table_lines):
+        if "Количество установок ГНБ" in raw:
+            window = "\n".join(table_lines[max(0, idx - 3):min(len(table_lines), idx + 4)])
+            m_g = re.search(r"\bшт\s+(\d{1,2})\b", window)
             if m_g:
                 gnb_count = int(m_g.group(1))
-        m_pits = re.findall(r"\d+-\d+", s)
-        if m_pits and gnb_count and not gnb_pits:
-            gnb_pits = "; ".join(m_pits)
+            pits = re.findall(r"\b\d+-\d+\b", window)
+            if pits:
+                gnb_pits = "; ".join(pits)
+            break
 
-        # Continuation line for wrapped description
-        if current_row and not re.match(r"^\d+\s+\d+\s+\d+", s) and len(s) < 95 and "Заказчик" not in s:
-            if not re.search(r"\b(шт|м3|м2)\b", s):
-                current_row["name"] = (current_row["name"] + " " + s).strip()
+    # Second pass: scan lines and group multi-line AutoCAD table rows
+    # A row anchor is either a line with a row number in col_num OR a dashed sub-item "- ..." in col_name
+    sec_by_idx = {}
+    cur_sec = "Общие"
+    for i, raw in enumerate(table_lines):
+        c_name = slice_col(raw, col_name_x, col_unit_x)
+        if "Земляные работы" in raw:
+            cur_sec = "Земляные работы"
+        elif "Монтаж газопровода высокого давления" in raw:
+            cur_sec = "Монтаж газопровода высокого давления"
+            pressure = "ВД"
+        elif "Монтаж газопровода низкого давления" in raw:
+            cur_sec = "Монтаж газопровода низкого давления"
+            pressure = "НД"
+        sec_by_idx[i] = cur_sec
 
-    if current_row:
-        rows.append(current_row)
+    # Collect structured items by scanning row anchors
+    anchors = []
+    for i, raw in enumerate(table_lines):
+        if i < 5:
+            continue
+        c_num = slice_col(raw, col_num_x, col_name_x)
+        c_name = slice_col(raw, col_name_x, col_unit_x)
+        c_unit = slice_col(raw, col_unit_x, col_qty_x)
+        c_qty = slice_col(raw, col_qty_x, col_note_x)
+        if re.fullmatch(r"\d{1,2}", c_num):
+            anchors.append(("num", i, c_num))
+        elif re.match(r"^[-–]\s+\S", c_name):
+            anchors.append(("sub", i, "—"))
 
-    # Also detect GNB count across full text if missed
-    if not gnb_count:
-        m_g2 = re.search(r"Количество установок ГНБ[^\n]*?шт\s+(\d+)", text, re.DOTALL)
-        if m_g2:
-            gnb_count = int(m_g2.group(1))
+    for a_idx, (kind, line_i, num_str) in enumerate(anchors):
+        prev_anchor = anchors[a_idx - 1][1] if a_idx > 0 else 4
+        next_anchor = anchors[a_idx + 1][1] if a_idx + 1 < len(anchors) else len(table_lines)
 
-    # Extract key certifiable material positions from parsed rows
+        # For numbered items whose title starts 1 line ABOVE the centered number (classic AutoCAD table layout!)
+        lo = line_i
+        if kind == "num" and line_i - 1 > prev_anchor:
+            above_name = slice_col(table_lines[line_i - 1], col_name_x, col_unit_x)
+            above_unit = slice_col(table_lines[line_i - 1], col_unit_x, col_qty_x)
+            if above_name and not any(h in above_name for h in ["Монтаж газопровода", "Земляные работы", "Общая ведомость"]):
+                if not above_unit or "Монтаж трубы" in above_name or "Монтаж крана" in above_name:
+                    lo = line_i - 1
+
+        hi = line_i + 1
+        while hi < next_anchor:
+            nxt = table_lines[hi]
+            nxt_name = slice_col(nxt, col_name_x, col_unit_x)
+            nxt_unit = slice_col(nxt, col_unit_x, col_qty_x)
+            if not nxt.strip():
+                break
+            if any(h in nxt for h in ["Монтаж газопровода", "Земляные работы", "Согласовано", "Взам. инв"]):
+                break
+            # Stop if this line actually belongs as the top line of the NEXT numbered row!
+            if a_idx + 1 < len(anchors) and anchors[a_idx + 1][0] == "num" and hi == anchors[a_idx + 1][1] - 1:
+                if nxt_name and ("Монтаж " in nxt_name or "Установка " in nxt_name or "Разработка " in nxt_name):
+                    break
+            if kind == "sub" and re.match(r"^[-–]\s+\S", nxt_name):
+                break
+            hi += 1
+
+        block = table_lines[lo:hi]
+        name_parts = [slice_col(b, col_name_x, col_unit_x) for b in block if slice_col(b, col_name_x, col_unit_x)]
+        unit_parts = [slice_col(b, col_unit_x, col_qty_x) for b in block if slice_col(b, col_unit_x, col_qty_x)]
+        qty_parts = [slice_col(b, col_qty_x, col_note_x) for b in block if slice_col(b, col_qty_x, col_note_x)]
+
+        full_name = re.sub(r"\s+", " ", " ".join(name_parts)).strip().lstrip("-– ").strip()
+        unit = unit_parts[0] if unit_parts else ""
+        qty_raw = next((q for q in qty_parts if re.match(r"^\d+(?:[.,]\d+)?$", q)), qty_parts[0] if qty_parts else "")
+        qty = qty_raw.replace(",", ".")
+
+        if full_name:
+            rows.append({
+                "section": sec_by_idx.get(line_i, "Общие"),
+                "num": num_str,
+                "name": full_name,
+                "unit": unit,
+                "qty": qty,
+            })
+
+    # Extract key certifiable material positions cleanly from parsed rows
     materials = []
     agg = {}
 
     def add_mat(key, title, mat_type, diameter, qty_val, unit, method=""):
+        if not qty_val or not re.match(r"^\d+(?:\.\d+)?$", str(qty_val)):
+            return
         if key not in agg:
             agg[key] = {
                 "id": key,
@@ -307,40 +353,33 @@ def cmd_parse_vor(pdf_path: str):
                 "pressure": pressure or "ВД/НД",
                 "details": [],
             }
-        try:
-            agg[key]["qty"] = round(agg[key]["qty"] + float(qty_val), 2)
-        except Exception:
-            pass
+        agg[key]["qty"] = round(agg[key]["qty"] + float(qty_val), 2)
         if method:
             agg[key]["details"].append(f"{method}: {qty_val} {unit}")
 
     for row in rows:
         nm = row["name"]
         nl = nm.lower()
-        if "монтаж трубы пэ" in nl or ("трубы пэ" in nl and "очистка" not in nl):
+        if "монтаж трубы пэ" in nl and "очистка" not in nl:
             m_d = re.search(r"(63|110|160|225|32|90)[xх×]([0-9.,]+)", nm)
             d = m_d.group(1) if m_d else "63"
             wall = m_d.group(2) if m_d else ""
-            method = "ГНБ" if "гнб" in nl else "откр. способ"
-            add_mat(f"pipe_pe_{d}", f"Труба ПЭ100 SDR11 · Ø{d}×{wall}", "pipe_pe", d, row["qty"], row["unit"], method)
+            method = f"ГНБ ({pressure})" if "гнб" in nl else f"откр. ({pressure})"
+            add_mat(f"pipe_pe_{d}", f"Труба ПЭ100 SDR11 · Ø{d}×{wall}", "pipe_pe", d, row["qty"], row["unit"] or "м", method)
         elif "монтаж трубы стальной" in nl:
             m_d = re.search(r"(57|159|108|89|76)[xх×]([0-9.,]+)", nm)
             d = m_d.group(1) if m_d else "57"
             wall = m_d.group(2) if m_d else ""
-            add_mat(f"pipe_steel_{d}", f"Труба стальная ГОСТ 10704-91 · Ø{d}×{wall}", "pipe_steel", d, row["qty"], row["unit"], pressure)
-        elif "отвод" in nl and ("пэ" in nl or "зн" in nl):
-            m_d = re.search(r"(63|110|160|225)", nm)
-            d = m_d.group(1) if m_d else "160"
-            add_mat(f"elbow_pe_{d}", f"Отвод 90° эл./св. ПЭ100 · Ø{d}", "elbow_pe", d, row["qty"], row["unit"], pressure)
+            add_mat(f"pipe_steel_{d}", f"Труба стальная ГОСТ 10704-91 · Ø{d}×{wall}", "pipe_steel", d, row["qty"], row["unit"] or "м", pressure)
         elif "сварка стыков пэ" in nl and "зн" in nl:
             d = "160" if pressure == "НД" else "63"
-            add_mat(f"coupling_pe_{d}", f"Фитинги ПЭ100 эл./св. (муфты/отводы) · Ø{d}", "coupling_pe", d, row["qty"], row["unit"], f"стыков ЗН ({pressure})")
+            add_mat(f"coupling_pe_{d}", f"Фитинги ПЭ100 эл./св. (муфты/отводы) · Ø{d}", "coupling_pe", d, row["qty"], row["unit"] or "шт", f"стыков ЗН ({pressure})")
         elif "провода-спутника" in nl or "кабел" in nl:
-            add_mat("cable_puvng", "Кабель ПуВнг(А)-LS 1×4 450/750В", "cable", "", row["qty"], row["unit"], pressure)
+            add_mat("cable_puvng", "Кабель ПуВнг(А)-LS 1×4 450/750В", "cable", "", row["qty"], row["unit"] or "м", pressure)
         elif "сигнальной ленты" in nl:
-            add_mat("tape_lsg", "Сигнальная лента ЛСГ 200", "tape", "", row["qty"], row["unit"], pressure)
+            add_mat("tape_lsg", "Сигнальная лента ЛСГ 200", "tape", "", row["qty"], row["unit"] or "м", pressure)
         elif "установка грпш" in nl:
-            add_mat("grpsh_main", "ГРПШ-РДНК-400М-1/1… (зав. №051351)", "grpsh", "", row["qty"], row["unit"], "ООО «Эльтон»")
+            add_mat("grpsh_main", "ГРПШ-РДНК-400М-1/1… (зав. №051351)", "grpsh", "", row["qty"], row["unit"] or "шт", "ООО «Эльтон»")
 
     for m in agg.values():
         m["desc"] = f"{m['pressure']} · {m['qty']} {m['unit']}" + (f" ({', '.join(m['details'])})" if m["details"] else "")
