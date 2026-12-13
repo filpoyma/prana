@@ -47,6 +47,33 @@ html = replaceExact(
   'standalone link handler'
 );
 
+// 2b. Update shell branding and inject authentic ООО «ПРАНА» (18/9/1) screens
+html = replaceExact(
+  html,
+  `<div class="pto-brand"><span class="pto-monogram">ИД</span><span>Контроль<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>`,
+  `<div class="pto-brand"><span class="pto-monogram">ИД</span><span>ПРАНА<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>`,
+  'brand title'
+);
+html = replaceExact(
+  html,
+  `<span class="pto-demo">Прототип · условные данные</span>`,
+  `<span class="pto-demo">Эталон 18/9/1 · ООО «ПРАНА»</span>`,
+  'topbar badge'
+);
+html = replaceExact(
+  html,
+  `<footer class="pto-footer"><span>Битрикс24, сетевые папки и Excel не подключены</span><span>Версия интерфейса 0.3</span></footer>`,
+  `<footer class="pto-footer"><span>ООО «ПРАНА» · эталон 18/9/1_25050350-ГСН (г. Маркс, ул. Дорожная, з/у 8) · синхронизация prana-org.pro</span><span>Версия 0.6</span></footer>`,
+  'footer text'
+);
+
+const ptoScriptStart = html.indexOf("<script>\n(()=>{\nconst root=document.getElementById('pto-prototype');");
+if (ptoScriptStart === -1) throw new Error('Target not found for: pto-screens script start');
+const ptoScriptEnd = html.indexOf('</script>', ptoScriptStart);
+if (ptoScriptEnd === -1) throw new Error('Target not found for: pto-screens script end');
+const ptoScreensCode = fs.readFileSync(path.join(__dirname, 'pto-screens.js'), 'utf8');
+html = html.slice(0, ptoScriptStart) + '<script>\n' + ptoScreensCode + html.slice(ptoScriptEnd);
+
 // 3. Preserve docs & notes in loadDb
 html = replaceExact(
   html,
@@ -58,10 +85,11 @@ html = replaceExact(
   html,
   ` return x;\n}`,
   ` if(!Array.isArray(x.notes))x.notes=[];
+ if(!Array.isArray(x.zones))x.zones=[];
  for(const n of [...x.nodes,...x.groups]){if(!Array.isArray(n.docs))n.docs=[];if(!Array.isArray(n.subprocesses))n.subprocesses=[]}
  return x;
 }`,
-  'loadDb normalize docs/notes/subprocesses'
+  'loadDb normalize docs/notes/subprocesses/zones'
 );
 
 // 4. Add initial notes array on db
@@ -242,6 +270,30 @@ const studioCss = `
 #pto-prototype .rv-sub-mini-btn{flex-shrink:0;width:24px;height:24px;min-height:24px;padding:0;border:1px solid var(--pto-line);border-radius:5px;background:var(--pto-surface);color:var(--pto-muted);display:grid;place-items:center;cursor:pointer;font-size:11px}
 @media(hover:hover){#pto-prototype .rv-sub-mini-btn:hover{border-color:var(--pto-blue);color:var(--pto-ink)}#pto-prototype .rv-sub-mini-btn.rv-delete:hover{border-color:var(--pto-red);color:var(--pto-red);background:var(--pto-red-fill)}}
 @media(max-width:650px){#pto-prototype .rv-map-bar-actions{margin-left:0}#pto-prototype .rv-map-select{max-width:100%;width:100%}}
+
+/* === v0.6 Swimlane Zones, Queue Badges, Real 18/9/1 Screens & Questionnaire === */
+#pto-prototype .rv-zone{position:absolute;border-radius:14px;border:1.5px dashed var(--zn-border,color-mix(in srgb,var(--pto-blue) 35%,var(--pto-line)));background:var(--zn-bg,color-mix(in srgb,var(--pto-blue-fill) 42%,transparent));pointer-events:none;z-index:0;padding:12px 16px}
+#pto-prototype .rv-zone[data-color=green]{--zn-bg:color-mix(in srgb,var(--pto-green-fill) 52%,transparent);--zn-border:color-mix(in srgb,var(--pto-green) 38%,var(--pto-line));--zn-ink:var(--pto-green)}
+#pto-prototype .rv-zone[data-color=amber]{--zn-bg:color-mix(in srgb,var(--pto-amber-fill) 55%,transparent);--zn-border:color-mix(in srgb,var(--pto-amber) 38%,var(--pto-line));--zn-ink:var(--pto-amber)}
+#pto-prototype .rv-zone[data-color=slate]{--zn-bg:color-mix(in srgb,var(--pto-line) 28%,transparent);--zn-border:var(--pto-line);--zn-ink:var(--pto-muted)}
+#pto-prototype .rv-zone-title{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--zn-ink,var(--pto-blue))}
+#pto-prototype .rv-zone-sub{font-size:11px;color:var(--pto-muted);margin-top:2px}
+#pto-prototype .rv-queue-row{padding:0 13px 6px;display:flex;flex-wrap:wrap;gap:4px}
+#pto-prototype .rv-queue-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.15px;background:var(--pto-bg);color:var(--pto-muted);border:1px solid var(--pto-line)}
+#pto-prototype .rv-queue-pill[data-q=q1]{background:var(--pto-green-fill);color:var(--pto-green);border-color:color-mix(in srgb,var(--pto-green) 32%,transparent)}
+#pto-prototype .rv-queue-pill[data-q=q2]{background:var(--pto-blue-fill);color:var(--pto-blue);border-color:color-mix(in srgb,var(--pto-blue) 30%,transparent)}
+#pto-prototype .rv-queue-pill[data-q=q3],#pto-prototype .rv-queue-pill[data-q=q4],#pto-prototype .rv-queue-pill[data-q=q5]{background:var(--pto-amber-fill);color:var(--pto-amber);border-color:color-mix(in srgb,var(--pto-amber) 30%,transparent)}
+#pto-prototype .rv-queue-pill[data-q=manual]{background:var(--pto-bg);color:var(--pto-muted)}
+#pto-prototype .pto-pair-box{border:1px solid var(--pto-line);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--pto-bg)}
+#pto-prototype .pto-pair-label{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--pto-muted);margin-bottom:5px}
+#pto-prototype .pto-filter-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+#pto-prototype .pto-q-section{margin-top:20px}
+#pto-prototype .pto-q-card{padding:14px 16px;border-bottom:1px solid var(--pto-line);display:flex;flex-direction:column;gap:7px}
+#pto-prototype .pto-q-card:last-child{border-bottom:0}
+#pto-prototype .pto-q-card label{font-size:12px;font-weight:500;color:var(--pto-ink)}
+#pto-prototype .pto-q-card textarea{width:100%;min-height:54px;resize:vertical;padding:8px 10px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-bg);color:var(--pto-ink);font:inherit;font-size:12px}
+#pto-prototype .pto-q-card textarea:focus{outline:2px solid var(--pto-blue);background:var(--pto-surface)}
+#pto-prototype .pto-contours{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 `;
 
 html = replaceExact(
@@ -688,6 +740,30 @@ function stickyHtml(s){
   </aside>\`;
 }
 
+const queueLabels = {
+  '': 'Без тега очереди',
+  q0: 'Очередь 0 · Обследование',
+  q1: 'Очередь 1 · Пилот ИТД',
+  q2: 'Очередь 2 · Акты и журналы',
+  q3: 'Очередь 3 · Факт СМР',
+  q4: 'Очередь 4 · Сметы',
+  q5: 'Очередь 5 · Проектирование',
+  manual: 'Ручной шаг',
+};
+
+function queueBadgeHtml(n){
+  if(!n.queue || !queueLabels[n.queue]) return '';
+  return \`<div class="rv-queue-row"><span class="rv-queue-pill" data-q="\${esc(n.queue)}">\${esc(queueLabels[n.queue])}</span></div>\`;
+}
+
+function zonesHtml(){
+  const list = Array.isArray(db.zones) ? db.zones : [];
+  return list.map(z => \`<div class="rv-zone" data-color="\${esc(z.color || 'blue')}" style="left:\${z.x}px;top:\${z.y}px;width:\${z.w}px;height:\${z.h}px">
+    <div class="rv-zone-title">\${esc(z.title)}</div>
+    \${z.subtitle ? \`<div class="rv-zone-sub">\${esc(z.subtitle)}</div>\` : ''}
+  </div>\`).join('');
+}
+
 function cardSublistHtml(n){
   const list = Array.isArray(n.subprocesses) ? n.subprocesses : [];
   if(!list.length) return '';
@@ -728,6 +804,7 @@ mapView = function(){
       \${dockHtml()}
       <svg class="rv-map-links" role="img" aria-label="Направленные связи процессов"></svg>
       <div class="rv-world">
+        \${zonesHtml()}
         \${visibleNodes().map(n => {
           const pos = selected.indexOf(n.id);
           const count = db.comments.filter(c => c.anchor.nodeId === n.id).length;
@@ -736,6 +813,7 @@ mapView = function(){
               <span class="rv-state" data-truth="\${n.truth}">\${truths[n.truth]}</span>
               <div class="rv-card-top-right">\${docBadgeHtml(n)}<span class="rv-grip" aria-hidden="true">⋮⋮</span></div>
             </div>
+            \${queueBadgeHtml(n)}
             <button type="button" class="rv-card-body cursor-interaction" data-rv-open="\${n.id}" aria-label="Редактировать: \${esc(n.title)}">
               <strong>\${esc(n.title)}</strong>
               <small>\${esc(n.description || n.sub || 'Добавьте описание процесса')}</small>
@@ -828,6 +906,7 @@ inspectorContent = function(){
     \${editorInput('Результат','rv-edit-output',n.output, true)}
     \${editorInput('Ответственный','rv-edit-owner',n.owner)}
     <label class="rv-field">Что известно о процессе<select id="rv-edit-truth">\${Object.entries(truths).map(([v,t])=>\`<option value="\${v}" \${v===(n.truth||'proposal')?'selected':''}>\${t}</option>\`).join('')}</select></label>
+    <label class="rv-field">Очередь автоматизации<select id="rv-edit-queue">\${Object.entries(queueLabels).map(([v,t])=>\`<option value="\${v}" \${v===(n.queue||'')?'selected':''}>\${t}</option>\`).join('')}</select></label>
     \${n.members ? \`<div class="rv-members">\${n.members.map(id=>\`<span>\${esc(label(id))}</span>\`).join('')}</div><label class="rv-group-rule"><input type="checkbox" id="rv-edit-wait" \${n.waitAll?'checked':''}>Все процессы внутри должны завершиться перед продолжением</label>\` : ''}
     \${subsInspectorHtml(n)}
     \${docsInspectorHtml(n)}
@@ -864,7 +943,62 @@ function preserveOpenInspectorInputs(nodeId){
   if(ownEl) target.owner = ownEl.value;
   const truthEl = app.querySelector('#rv-edit-truth');
   if(truthEl) target.truth = truthEl.value;
+  const queueEl = app.querySelector('#rv-edit-queue');
+  if(queueEl) target.queue = queueEl.value;
 }
+
+const _origSaveNode = saveNode;
+saveNode = function(){
+  const queueVal = app.querySelector('#rv-edit-queue')?.value ?? '';
+  const target = inspector?.kind === 'new' ? inspector.draft : nodeBy(inspector?.id);
+  if(target) target.queue = queueVal;
+  _origSaveNode();
+};
+
+fitMap = function(initial = false){
+  const canvas = studio();
+  if(!canvas) return;
+  ensureLayoutV4();
+  const ns = visibleNodes();
+  const zs = Array.isArray(db.zones) ? db.zones : [];
+  if(!ns.length && !zs.length){
+    camera = { x: 88, y: 36, z: 1 };
+    return applyCamera();
+  }
+  const boxes = [
+    ...ns.map(n => ({
+      x1: n.x,
+      y1: n.y,
+      x2: n.x + (canvas.querySelector('[data-rv-node="' + n.id + '"]')?.offsetWidth || (n.members ? 242 : 218)),
+      y2: n.y + (canvas.querySelector('[data-rv-node="' + n.id + '"]')?.offsetHeight || 176),
+    })),
+    ...zs.map(z => ({ x1: z.x, y1: z.y, x2: z.x + z.w, y2: z.y + z.h })),
+  ];
+  const minX = Math.min(...boxes.map(b => b.x1));
+  const minY = Math.min(...boxes.map(b => b.y1));
+  const maxX = Math.max(...boxes.map(b => b.x2));
+  const maxY = Math.max(...boxes.map(b => b.y2));
+  const contentW = Math.max(200, maxX - minX);
+  const contentH = Math.max(160, maxY - minY);
+
+  const leftPad = canvas.clientWidth > 750 ? 78 : 18;
+  const rightPad = 24;
+  const topPad = canvas.clientWidth > 750 ? 24 : 66;
+  const bottomPad = 64;
+  const availW = Math.max(200, canvas.clientWidth - leftPad - rightPad);
+  const availH = Math.max(200, canvas.clientHeight - topPad - bottomPad);
+
+  const raw = Math.min(availW / contentW, availH / contentH);
+  camera.z = Math.max(0.35, Math.min(1.05, raw));
+  camera.x = leftPad + (availW - contentW * camera.z) / 2 - minX * camera.z;
+  camera.y = topPad + (availH - contentH * camera.z) / 2 - minY * camera.z;
+  cameraReady = true;
+  applyCamera();
+  if(!initial){
+    db.viewport = { ...camera };
+    persist();
+  }
+};
 
 async function uploadDocsToNode(nodeId, files){
   const list = [...(files || [])];

@@ -217,6 +217,7 @@ function validateState(s) {
     return 'Missing required collections';
   }
   if (s.notes !== undefined && !Array.isArray(s.notes)) return 'Invalid notes array';
+  if (s.zones !== undefined && !Array.isArray(s.zones)) return 'Invalid zones array';
   const count = s.nodes.length + s.edges.length + s.groups.length + s.comments.length + (s.notes?.length || 0);
   if (count > 800) return 'Too many items';
   return null;
@@ -237,6 +238,32 @@ const server = http.createServer(async (req, res) => {
         maps: store.maps.length,
         clients: sseClients.size,
       });
+    }
+
+    if (pathname === '/api/questionnaire') {
+      const qFile = path.join(DATA_DIR, 'questionnaire.json');
+      if (method === 'GET') {
+        try {
+          const raw = await fsp.readFile(qFile, 'utf8');
+          return sendJson(res, 200, JSON.parse(raw));
+        } catch {
+          return sendJson(res, 200, { answers: {}, updatedAt: null });
+        }
+      }
+      if (method === 'PUT') {
+        let body;
+        try {
+          body = await readJsonBody(req, 128 * 1024);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body' });
+        }
+        const answers = body?.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
+        const payload = { answers, updatedAt: new Date().toISOString() };
+        const tmp = `${qFile}.${process.pid}.${Date.now()}.tmp`;
+        await fsp.writeFile(tmp, JSON.stringify(payload), 'utf8');
+        await fsp.rename(tmp, qFile);
+        return sendJson(res, 200, { ok: true, ...payload });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/events') {
@@ -276,7 +303,10 @@ const server = http.createServer(async (req, res) => {
         nextState = structuredClone(sourceMap.state);
       }
       const now = new Date().toISOString();
-      const id = 'map-' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+      const requestedId = typeof body.id === 'string' && SAFE_ID.test(body.id) ? body.id : null;
+      const id = requestedId && !store.maps.some((m) => m.id === requestedId)
+        ? requestedId
+        : 'map-' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
       const defaultName = sourceMap ? `${sourceMap.name} (копия)` : `Карта ${store.maps.length + 1}`;
       const created = {
         id,
