@@ -294,6 +294,13 @@ const studioCss = `
 #pto-prototype .pto-q-card textarea{width:100%;min-height:54px;resize:vertical;padding:8px 10px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-bg);color:var(--pto-ink);font:inherit;font-size:12px}
 #pto-prototype .pto-q-card textarea:focus{outline:2px solid var(--pto-blue);background:var(--pto-surface)}
 #pto-prototype .pto-contours{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#pto-prototype .pto-textarea{width:100%;min-height:68px;resize:vertical;padding:8px 10px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-surface);color:var(--pto-ink);font:inherit;font-size:12px}
+#pto-prototype .pto-vor-table-wrap{margin-top:12px;border:1px solid var(--pto-line);border-radius:8px;overflow:auto;max-height:260px}
+#pto-prototype .pto-vor-table{width:100%;border-collapse:collapse;font-size:11px}
+#pto-prototype .pto-vor-table th,#pto-prototype .pto-vor-table td{padding:7px 10px;border-bottom:1px solid var(--pto-line);text-align:left;vertical-align:top}
+#pto-prototype .pto-vor-table th{background:var(--pto-bg);color:var(--pto-muted);font-weight:600;position:sticky;top:0}
+#pto-prototype .pto-archive-controls{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+#pto-prototype .pto-arch-search{width:100%;padding:9px 12px;border:1px solid var(--pto-line);border-radius:8px;background:var(--pto-surface);color:var(--pto-ink);font:inherit;font-size:13px}
 `;
 
 html = replaceExact(

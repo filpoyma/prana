@@ -1,0 +1,1489 @@
+{
+  "version": 1,
+  "total": 88,
+  "items": [
+    {
+      "name": "ГАЗСЕРТ 210, GF, с 29.12.2022 по 28.12.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 210, GF, с 29.12.2022 по 28.12.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "GF",
+      "number": "ЮАЧ1.RU.1406.H.00210",
+      "from": "2022-12-29",
+      "to": "2025-12-28",
+      "batchDate": "",
+      "id": "arch-001",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 211, Elofit, c 30.12.2022 по 29.12.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 211, Elofit, c 30.12.2022 по 29.12.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "Elofit",
+      "number": "ЮАЧ1.RU.1406.H.00211",
+      "from": "2022-12-30",
+      "to": "2025-12-29",
+      "batchDate": "",
+      "id": "arch-002",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 256, ИММИД с 18.09.2023 по 17.09.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 256, ИММИД с 18.09.2023 по 17.09.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "ИММИД",
+      "number": "ЮАЧ1.RU.1406.H.00256",
+      "from": "2023-09-18",
+      "to": "2026-09-17",
+      "batchDate": "",
+      "id": "arch-003",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 270, FOX, c 22.12.2023 по 21.12.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 270, FOX, c 22.12.2023 по 21.12.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "FOX",
+      "number": "ЮАЧ1.RU.1406.H.00270",
+      "from": "2023-12-22",
+      "to": "2026-12-21",
+      "batchDate": "",
+      "id": "arch-004",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 392, FOX, c 28.02.2025 по 21.12.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 392, FOX, c 28.02.2025 по 21.12.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "FOX",
+      "number": "ЮАЧ1.RU.1406.Н.00392",
+      "from": "2025-02-28",
+      "to": "2026-12-21",
+      "batchDate": "",
+      "id": "arch-005",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 466, Elofit, с 29.12.2025 по 28.12.2028.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 466, Elofit, с 29.12.2025 по 28.12.2028.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "Elofit",
+      "number": "ЮАЧ1.RU.1406.Н.00466",
+      "from": "2025-12-29",
+      "to": "2028-12-28",
+      "batchDate": "",
+      "id": "arch-006",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 486, OLFUSE, с 08.05.2026 по 07.05.2029.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 486, OLFUSE, с 08.05.2026 по 07.05.2029.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "OLFUSE",
+      "number": "ЮАЧ1.RU.1406.Н.00486",
+      "from": "2026-05-08",
+      "to": "2029-05-07",
+      "batchDate": "",
+      "id": "arch-007",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ 487, GF, с 19.05.2026 по 18.05.2029.pdf",
+      "path": "9. Фитинги ПЭ эл.св/ГАЗСЕРТ 487, GF, с 19.05.2026 по 18.05.2029.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "cert",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "GF",
+      "number": "ЮАЧ1.RU.1406.Н.00487",
+      "from": "2026-05-19",
+      "to": "2029-05-18",
+      "batchDate": "",
+      "id": "arch-008",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63х63, Головная часть, GF, 22.09.2022.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Головная часть/GF/2022/Д63х63, Головная часть, GF, 22.09.2022.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "head_pe",
+      "diameters": [
+        "63x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д63х63, Головная часть, GF, 22.09.2022",
+      "from": "",
+      "to": "",
+      "batchDate": "2022-09-22",
+      "id": "arch-009",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63х63, Головная часть, GF, 28.09.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Головная часть/GF/2025/Д63х63, Головная часть, GF, 28.09.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "head_pe",
+      "diameters": [
+        "63x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д63х63, Головная часть, GF, 28.09.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-09-28",
+      "id": "arch-010",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Заглушка, Elofit, 04.04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Заглушка/2025/Д110, Заглушка, Elofit, 04.04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "cap_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Заглушка, Elofit, 04.04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-04",
+      "id": "arch-011",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160, Заглушка, Elofit, 28.01.2025.jpg",
+      "path": "9. Фитинги ПЭ эл.св/Заглушка/2025/Д160, Заглушка, Elofit, 28.01.2025.jpg",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "cap_pe",
+      "diameters": [
+        "160"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160, Заглушка, Elofit, 28.01.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-28",
+      "id": "arch-012",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Заглушка  Elofit,  21.07.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Заглушка/2025/Д63, Заглушка  Elofit,  21.07.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "cap_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63, Заглушка  Elofit,  21.07.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-07-21",
+      "id": "arch-013",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Муфта, Elofit, 06.06.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2025/Д110, Муфта, Elofit, 06.06.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Муфта, Elofit, 06.06.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-06-06",
+      "id": "arch-014",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160, Муфта, Elofit, 20.06.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2025/Д160, Муфта, Elofit, 20.06.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "160"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160, Муфта, Elofit, 20.06.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-06-20",
+      "id": "arch-015",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32, Муфта, Elofit, 01.03.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2025/Д32, Муфта, Elofit, 01.03.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д32, Муфта, Elofit, 01.03.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-03-01",
+      "id": "arch-016",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Муфта, Elofit, 11.03.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2025/Д63, Муфта, Elofit, 11.03.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63, Муфта, Elofit, 11.03.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-03-11",
+      "id": "arch-017",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Муфта, Elofit, 14.02.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д110, Муфта, Elofit, 14.02.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Муфта, Elofit, 14.02.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-02-14",
+      "id": "arch-018",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Муфта, Elofit. 17.07.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д110, Муфта, Elofit. 17.07.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Муфта, Elofit. 17.07.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-07-17",
+      "id": "arch-019",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160, Муфта, Elofit, 31.03.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д160, Муфта, Elofit, 31.03.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "160"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160, Муфта, Elofit, 31.03.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-03-31",
+      "id": "arch-020",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32, Муфта, Elofit, 10.02.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д32, Муфта, Elofit, 10.02.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д32, Муфта, Elofit, 10.02.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-02-10",
+      "id": "arch-021",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32, Муфта, Elofit, 18.04.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д32, Муфта, Elofit, 18.04.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д32, Муфта, Elofit, 18.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-18",
+      "id": "arch-022",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Муфта, Elofit, 16.06.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/Elofit/2026/Д63, Муфта, Elofit, 16.06.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63, Муфта, Elofit, 16.06.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-06-16",
+      "id": "arch-023",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Муфта, GF, 30.10.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/GF/2025/Д110, Муфта, GF, 30.10.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "GF",
+      "number": "Д110, Муфта, GF, 30.10.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-10-30",
+      "id": "arch-024",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Муфта, GF, 27.10.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/GF/2025/Д63, Муфта, GF, 27.10.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д63, Муфта, GF, 27.10.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-10-27",
+      "id": "arch-025",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д90, Муфта, OLFUSE, 04.2024.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/OLFUSE/2024/Д90, Муфта, OLFUSE, 04.2024.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "90"
+      ],
+      "manufacturer": "OLFUSE",
+      "number": "Д90, Муфта, OLFUSE, 04.2024",
+      "from": "",
+      "to": "",
+      "batchDate": "2024-04-15",
+      "id": "arch-026",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32, Муфта, OLFUSE, 04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/OLFUSE/2025/Д32, Муфта, OLFUSE, 04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "OLFUSE",
+      "number": "Д32, Муфта, OLFUSE, 04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-15",
+      "id": "arch-027",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Муфта, OLFUSE, 04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Муфта/OLFUSE/2025/Д63, Муфта, OLFUSE, 04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "coupling_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "OLFUSE",
+      "number": "Д63, Муфта, OLFUSE, 04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-15",
+      "id": "arch-028",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, Elofit, 02.06.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д110, Отвод 90, Elofit, 02.06.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 90, Elofit, 02.06.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-06-02",
+      "id": "arch-029",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160, Отвод 90, Elofit, 18.09.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д160, Отвод 90, Elofit, 18.09.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "160",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160, Отвод 90, Elofit, 18.09.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-09-18",
+      "id": "arch-030",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32, Отвод 90, Elofit, 29.05.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д32, Отвод 90, Elofit, 29.05.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "32",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д32, Отвод 90, Elofit, 29.05.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-05-29",
+      "id": "arch-031",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63 Отвод 45, Elofit, 29.01.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д63 Отвод 45, Elofit, 29.01.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "45"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63 Отвод 45, Elofit, 29.01.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-29",
+      "id": "arch-032",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Отвод 90, Elofit, 13.03.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д63, Отвод 90, Elofit, 13.03.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63, Отвод 90, Elofit, 13.03.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-03-13",
+      "id": "arch-033",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63. Отвод 45, Elofit. 13.12.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2025/Д63. Отвод 45, Elofit. 13.12.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "45"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63. Отвод 45, Elofit. 13.12.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-12-13",
+      "id": "arch-034",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 45, Elofit, 03.04.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д110, Отвод 45, Elofit, 03.04.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "45"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 45, Elofit, 03.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-03",
+      "id": "arch-035",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 45, Elofit, 27.03.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д110, Отвод 45, Elofit, 27.03.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "45"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 45, Elofit, 27.03.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-03-27",
+      "id": "arch-036",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, Elofit, 14.04.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д110, Отвод 90, Elofit, 14.04.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 90, Elofit, 14.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-14",
+      "id": "arch-037",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, Elofit, 21.04.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д110, Отвод 90, Elofit, 21.04.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 90, Elofit, 21.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-21",
+      "id": "arch-038",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, Elofit, 29.05.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д110, Отвод 90, Elofit, 29.05.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110, Отвод 90, Elofit, 29.05.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-05-29",
+      "id": "arch-039",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160, Отвод 90 , Elofit, 30.04.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д160, Отвод 90 , Elofit, 30.04.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "160",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160, Отвод 90 , Elofit, 30.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-30",
+      "id": "arch-040",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Отвод 90, Elofit, 27.05.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/Elofit/2026/Д63, Отвод 90, Elofit, 27.05.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "90"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63, Отвод 90, Elofit, 27.05.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-05-27",
+      "id": "arch-041",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, GF, 18.08.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/GF/Д110, Отвод 90, GF, 18.08.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "GF",
+      "number": "Д110, Отвод 90, GF, 18.08.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-08-18",
+      "id": "arch-042",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Отвод 90, GF, 05.08.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/GF/Д63, Отвод 90, GF, 05.08.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "90"
+      ],
+      "manufacturer": "GF",
+      "number": "Д63, Отвод 90, GF, 05.08.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-08-05",
+      "id": "arch-043",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д90, Отвод 90, OLFUSE, 04.2024.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/OLFUSE/2024/Д90, Отвод 90, OLFUSE, 04.2024.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "90"
+      ],
+      "manufacturer": "OLFUSE",
+      "number": "Д90, Отвод 90, OLFUSE, 04.2024",
+      "from": "",
+      "to": "",
+      "batchDate": "2024-04-15",
+      "id": "arch-044",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110, Отвод 90, ИММИД, 27.02.2025 - 24.08.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/ИММИД/Д110, Отвод 90, ИММИД, 27.02.2025 - 24.08.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "110",
+        "90"
+      ],
+      "manufacturer": "ИММИД",
+      "number": "Д110, Отвод 90, ИММИД, 27.02.2025 - 24.08.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-02-27",
+      "id": "arch-045",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63, Отвод 90, ИММИД, 20.11.2025 - 12.02.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Отвод/ИММИД/Д63, Отвод 90, ИММИД, 20.11.2025 - 12.02.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "elbow_pe",
+      "diameters": [
+        "63",
+        "90"
+      ],
+      "manufacturer": "ИММИД",
+      "number": "Д63, Отвод 90, ИММИД, 20.11.2025 - 12.02.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-11-20",
+      "id": "arch-046",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63х63, Седелочный отвод с фрезой, Elofit, 12.05.2023.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2023/Д63х63, Седелочный отвод с фрезой, Elofit, 12.05.2023.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "63x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63х63, Седелочный отвод с фрезой, Elofit, 12.05.2023",
+      "from": "",
+      "to": "",
+      "batchDate": "2023-05-12",
+      "id": "arch-047",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110х32, Седелочный отвод, Elofit, 25.09.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д110х32, Седелочный отвод, Elofit, 25.09.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110х32, Седелочный отвод, Elofit, 25.09.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-09-25",
+      "id": "arch-048",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110х63, Седелочный отвод, Elofit, 07.03.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д110х63, Седелочный отвод, Elofit, 07.03.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110х63, Седелочный отвод, Elofit, 07.03.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-03-07",
+      "id": "arch-049",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х32, Седелочный отвод, Elofit, 21.11.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д160х32, Седелочный отвод, Elofit, 21.11.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160х32, Седелочный отвод, Elofit, 21.11.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-11-21",
+      "id": "arch-050",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х63, Седелочный отвод, Elofit, 02.01.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д160х63, Седелочный отвод, Elofit, 02.01.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160х63, Седелочный отвод, Elofit, 02.01.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-02",
+      "id": "arch-051",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х63, Седелочный отвод, Elofit, 18.06.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д160х63, Седелочный отвод, Elofit, 18.06.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д160х63, Седелочный отвод, Elofit, 18.06.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-06-18",
+      "id": "arch-052",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д225х63, Седелочный отвод, Elofit, 26.05.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д225х63, Седелочный отвод, Elofit, 26.05.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "225x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д225х63, Седелочный отвод, Elofit, 26.05.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-05-26",
+      "id": "arch-053",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63х32, Седелочный отвод,  Elofit 22.04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2025/Д63х32, Седелочный отвод,  Elofit 22.04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "63x32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д63х32, Седелочный отвод,  Elofit 22.04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-22",
+      "id": "arch-054",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110х32, Седелочный отвод, Elofit, 16.03.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2026/Д110х32, Седелочный отвод, Elofit, 16.03.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x32"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110х32, Седелочный отвод, Elofit, 16.03.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-03-16",
+      "id": "arch-055",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110х63, Седелочный отвод, Elofit, 27.05.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2026/Д110х63, Седелочный отвод, Elofit, 27.05.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д110х63, Седелочный отвод, Elofit, 27.05.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-05-27",
+      "id": "arch-056",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д225х63, Седелочный отвод, Elofit, 31.05.2026.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/Elofit/2026/Д225х63, Седелочный отвод, Elofit, 31.05.2026.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "225x63"
+      ],
+      "manufacturer": "Elofit",
+      "number": "Д225х63, Седелочный отвод, Elofit, 31.05.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-05-31",
+      "id": "arch-057",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110х63, Седелочный отвод, GF, 08.10.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д110х63, Седелочный отвод, GF, 08.10.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д110х63, Седелочный отвод, GF, 08.10.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-10-08",
+      "id": "arch-058",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х63, Седелочный отвод, GF, 05.02.2024.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д160х63, Седелочный отвод, GF, 05.02.2024.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д160х63, Седелочный отвод, GF, 05.02.2024",
+      "from": "",
+      "to": "",
+      "batchDate": "2024-02-05",
+      "id": "arch-059",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х63, Седелочный отвод, GF, 05.04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д160х63, Седелочный отвод, GF, 05.04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д160х63, Седелочный отвод, GF, 05.04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-05",
+      "id": "arch-060",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160х63, Седелочный отвод, GF, 05.09.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д160х63, Седелочный отвод, GF, 05.09.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "160x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д160х63, Седелочный отвод, GF, 05.09.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-09-05",
+      "id": "arch-061",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д225х63, Седелочный отвод, GF, 21.04.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д225х63, Седелочный отвод, GF, 21.04.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "225x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д225х63, Седелочный отвод, GF, 21.04.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-04-21",
+      "id": "arch-062",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д315х63, Седелочный отвод, GF, 14.02.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д315х63, Седелочный отвод, GF, 14.02.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "315x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д315х63, Седелочный отвод, GF, 14.02.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-02-14",
+      "id": "arch-063",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63х63, Седелочный отвод, GF, 15.08.2025.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Д63х63, Седелочный отвод, GF, 15.08.2025.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "63x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Д63х63, Седелочный отвод, GF, 15.08.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-08-15",
+      "id": "arch-064",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Седловой отвод э_с 110х63.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Седелочный отвод/GF/Седловой отвод э_с 110х63.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "saddle_pe",
+      "diameters": [
+        "110x63"
+      ],
+      "manufacturer": "GF",
+      "number": "Седловой отвод э_с 110х63",
+      "from": "",
+      "to": "",
+      "batchDate": "",
+      "id": "arch-065",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110 , тройник 02.10.25.pdf",
+      "path": "9. Фитинги ПЭ эл.св/Тройник/Д110 , тройник 02.10.25.pdf",
+      "category": "9. Фитинги ПЭ эл.св",
+      "kind": "passport",
+      "materialType": "fittings_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "",
+      "number": "Д110 , тройник 02.10.25",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-10-02",
+      "id": "arch-066",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110 паспорт 2025.pdf",
+      "path": "1. Трубы ПЭ/2025/Д110 паспорт 2025.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "",
+      "number": "Д110 паспорт 2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-15",
+      "id": "arch-067",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д160 паспорт 07.2025.pdf",
+      "path": "1. Трубы ПЭ/2025/Д160 паспорт 07.2025.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "160"
+      ],
+      "manufacturer": "",
+      "number": "Д160 паспорт 07.2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-07-15",
+      "id": "arch-068",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д225 паспорт 2025.pdf",
+      "path": "1. Трубы ПЭ/2025/Д225 паспорт 2025.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "225"
+      ],
+      "manufacturer": "",
+      "number": "Д225 паспорт 2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-15",
+      "id": "arch-069",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32 паспорт 2025.pdf",
+      "path": "1. Трубы ПЭ/2025/Д32 паспорт 2025.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "",
+      "number": "Д32 паспорт 2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-15",
+      "id": "arch-070",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63 паспорт 2025.pdf",
+      "path": "1. Трубы ПЭ/2025/Д63 паспорт 2025.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "",
+      "number": "Д63 паспорт 2025",
+      "from": "",
+      "to": "",
+      "batchDate": "2025-01-15",
+      "id": "arch-071",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110 паспорт 19.04.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д110 паспорт 19.04.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "",
+      "number": "Д110 паспорт 19.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-19",
+      "id": "arch-072",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д110 паспорт 20.04.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д110 паспорт 20.04.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "110"
+      ],
+      "manufacturer": "",
+      "number": "Д110 паспорт 20.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-20",
+      "id": "arch-073",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д32 паспорт 15.09.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д32 паспорт 15.09.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "32"
+      ],
+      "manufacturer": "",
+      "number": "Д32 паспорт 15.09.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-09-15",
+      "id": "arch-074",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63 паспорт 10.03.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д63 паспорт 10.03.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "",
+      "number": "Д63 паспорт 10.03.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-03-10",
+      "id": "arch-075",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63 паспорт 22.04.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д63 паспорт 22.04.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "",
+      "number": "Д63 паспорт 22.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-22",
+      "id": "arch-076",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д63 паспорт 23.04.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д63 паспорт 23.04.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "63"
+      ],
+      "manufacturer": "",
+      "number": "Д63 паспорт 23.04.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-04-23",
+      "id": "arch-077",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "Д90 паспорт 20.09.2026.pdf",
+      "path": "1. Трубы ПЭ/2026/Д90 паспорт 20.09.2026.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [
+        "90"
+      ],
+      "manufacturer": "",
+      "number": "Д90 паспорт 20.09.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-09-20",
+      "id": "arch-078",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ серт 314, Полипластик.pdf",
+      "path": "1. Трубы ПЭ/ГАЗСЕРТ серт 314, Полипластик.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "cert",
+      "materialType": "pipe_pe",
+      "diameters": [],
+      "manufacturer": "Полипластик",
+      "number": "ЮАЧ1.RU.1406.Н.00314",
+      "from": "2024-06-15",
+      "to": "2027-06-14",
+      "batchDate": "",
+      "id": "arch-079",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "ГАЗСЕРТ серт 397, Полипластик.pdf",
+      "path": "1. Трубы ПЭ/ГАЗСЕРТ серт 397, Полипластик.pdf",
+      "category": "1. Трубы ПЭ",
+      "kind": "cert",
+      "materialType": "pipe_pe",
+      "diameters": [],
+      "manufacturer": "Полипластик",
+      "number": "ЮАЧ1.RU.1406.Н.00397",
+      "from": "2025-03-14",
+      "to": "2027-07-16",
+      "batchDate": "",
+      "id": "arch-080",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "9. Фитинги ПЭ эл.св",
+      "path": "9. Фитинги ПЭ эл.св",
+      "category": "Загруженные",
+      "kind": "passport",
+      "materialType": "fittings_pe",
+      "diameters": [],
+      "manufacturer": "",
+      "number": "9. Фитинги ПЭ эл.св",
+      "from": "",
+      "to": "",
+      "batchDate": "",
+      "id": "arch-081",
+      "source": "rar_18_9_1"
+    },
+    {
+      "name": "1. Трубы ПЭ",
+      "path": "1. Трубы ПЭ",
+      "category": "Загруженные",
+      "kind": "passport",
+      "materialType": "pipe_pe",
+      "diameters": [],
+      "manufacturer": "",
+      "number": "1. Трубы ПЭ",
+      "from": "",
+      "to": "",
+      "batchDate": "",
+      "id": "arch-082",
+      "source": "rar_18_9_1"
+    },
+    {
+      "id": "arch-ext-steel-cert",
+      "name": "ЮАЧ1.RU.1406.Н.00457 (сталь ГОСТ 10704-91).pdf",
+      "path": "2. Трубы стальные/ЮАЧ1.RU.1406.Н.00457.pdf",
+      "category": "2. Трубы стальные",
+      "kind": "cert",
+      "materialType": "pipe_steel",
+      "diameters": [
+        "57",
+        "159"
+      ],
+      "manufacturer": "Северсталь / ГОСТ 10704-91",
+      "number": "ЮАЧ1.RU.1406.Н.00457",
+      "from": "2025-11-25",
+      "to": "2028-11-24",
+      "batchDate": "",
+      "source": "ishodnik_18_9_1"
+    },
+    {
+      "id": "arch-ext-steel-pass",
+      "name": "Паспорт партии сталь Д57 и Д159 (18.02.2026).pdf",
+      "path": "2. Трубы стальные/2026/Паспорт_партии_18.02.2026.pdf",
+      "category": "2. Трубы стальные",
+      "kind": "passport",
+      "materialType": "pipe_steel",
+      "diameters": [
+        "57",
+        "159"
+      ],
+      "manufacturer": "ГОСТ 10704-91",
+      "number": "Паспорт сталь Д57/Д159 18.02.2026",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-02-18",
+      "source": "ishodnik_18_9_1"
+    },
+    {
+      "id": "arch-ext-cable",
+      "name": "ЕАЭС RU C-RU.АЯ04.B.00656/22 (Кабель ПуВнг(А)-LS).pdf",
+      "path": "5. Кабель и лента/ЕАЭС_00656_22.pdf",
+      "category": "5. Кабель и лента",
+      "kind": "cert",
+      "materialType": "cable",
+      "diameters": [],
+      "manufacturer": "ГОСТ 31947-2012",
+      "number": "ЕАЭС RU C-RU.АЯ04.B.00656/22",
+      "from": "2022-06-07",
+      "to": "2027-06-06",
+      "batchDate": "",
+      "source": "ishodnik_18_9_1"
+    },
+    {
+      "id": "arch-ext-tape",
+      "name": "РОСС RU.32647.04ИНЛ0.ОС02.С1392 (Лента ЛСГ 200).pdf",
+      "path": "5. Кабель и лента/ЛСГ_200.pdf",
+      "category": "5. Кабель и лента",
+      "kind": "cert",
+      "materialType": "tape",
+      "diameters": [],
+      "manufacturer": "",
+      "number": "РОСС RU.32647.04ИНЛ0.ОС02.С1392",
+      "from": "2026-02-12",
+      "to": "2031-02-11",
+      "batchDate": "",
+      "source": "ishodnik_18_9_1"
+    },
+    {
+      "id": "arch-ext-elec",
+      "name": "АЦСМ-49-01368 (Электроды LB-52U 2,6мм).pdf",
+      "path": "6. Сварка и материалы/LB-52U_АЦСМ-49-01368.pdf",
+      "category": "6. Сварка и материалы",
+      "kind": "cert",
+      "materialType": "electrodes",
+      "diameters": [],
+      "manufacturer": "KOBELCO",
+      "number": "АЦСМ-49-01368",
+      "from": "2023-08-14",
+      "to": "2026-08-14",
+      "batchDate": "",
+      "source": "ishodnik_18_9_1"
+    },
+    {
+      "id": "arch-ext-grpsh",
+      "name": "Паспорт ГРПШ-РДНК-400М зав. №051351 от 13.01.2026.pdf",
+      "path": "7. Оборудование ГРПШ/Паспорт_ГРПШ_051351_13.01.2026.pdf",
+      "category": "7. Оборудование ГРПШ",
+      "kind": "passport",
+      "materialType": "grpsh",
+      "diameters": [],
+      "manufacturer": "ООО «Эльтон»",
+      "number": "Паспорт б/н от 13.01.2026 (зав. №051351)",
+      "from": "",
+      "to": "",
+      "batchDate": "2026-01-13",
+      "source": "ishodnik_18_9_1"
+    }
+  ]
+}

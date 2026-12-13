@@ -1,0 +1,729 @@
+#!/usr/bin/env python3
+"""
+Level 2 Pilot Engine (Queue 1) for ООО «ПРАНА» (prana-org.pro)
+Zero third-party dependencies — pure Python 3 stdlib + pdftotext.
+
+Subcommands:
+  parse-vor <pdf_path>
+  match <archive_index_json> <payload_json>
+  generate-excel <template_xlsx> <payload_json> <out_xlsx>
+  generate-word <templates_dir> <payload_json> <out_zip_or_docx> [act_num]
+  parse-filename <filename> [category]
+"""
+
+import sys
+import os
+import re
+import json
+import zipfile
+import subprocess
+import datetime
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+MONTHS_RU = [
+    "", "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря"
+]
+
+
+def fmt_ru_date_short(iso_str: str) -> str:
+    if not iso_str:
+        return ""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", str(iso_str).strip())
+    if not m:
+        return str(iso_str)
+    return f"{m.group(3)}.{m.group(2)}.{m.group(1)}"
+
+
+def fmt_ru_date_long(iso_str: str) -> str:
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", str(iso_str or "").strip())
+    if not m:
+        return str(iso_str or "")
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if 1 <= mo <= 12:
+        return f"{d:02d} {MONTHS_RU[mo]} {y} г."
+    return fmt_ru_date_short(iso_str)
+
+
+def parse_dmy(s: str):
+    if not s:
+        return None
+    s = s.strip()
+    m = re.match(r"^(\d{2})\.(\d{2})\.(\d{4})$", s)
+    if m:
+        return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+    m = re.match(r"^(\d{2})\.(\d{2})\.(\d{2})$", s)
+    if m:
+        return f"20{m.group(3)}-{m.group(2)}-{m.group(1)}"
+    m = re.match(r"^(\d{2})\.(\d{4})$", s)
+    if m:
+        return f"{m.group(2)}-{m.group(1)}-15"
+    m = re.match(r"^(\d{4})$", s)
+    if m:
+        return f"{m.group(1)}-01-15"
+    return None
+
+
+def classify_archive_entry(rel_path: str, extra_cat: str = ""):
+    norm = rel_path.replace("\\", "/").strip("/")
+    name = norm.rsplit("/", 1)[-1]
+    lower = norm.lower()
+
+    if name.lower() in ("thumbs.db", ".ds_store"):
+        return None
+
+    parts = norm.split("/")
+    category = extra_cat or (parts[0] if len(parts) > 1 else "Загруженные")
+
+    # Kind: cert vs passport
+    is_cert = any(k in lower for k in ["газсерт", "серт", "еаэс", "росс", "деклар", "свидетельст"])
+    kind = "cert" if is_cert else "passport"
+
+    # Material type
+    mat_type = "other"
+    if "трубы пэ" in lower or ("пэ" in lower and "труб" in lower) or (category.startswith("1.") and "труб" in category.lower()):
+        mat_type = "pipe_pe"
+    elif "стальн" in lower or "ст.57" in lower or "10704" in lower:
+        mat_type = "pipe_steel"
+    elif "кабел" in lower or "пувнг" in lower:
+        mat_type = "cable"
+    elif "грпш" in lower or "рднк" in lower:
+        mat_type = "grpsh"
+    elif "лент" in lower or "лсг" in lower:
+        mat_type = "tape"
+    elif "электрод" in lower or "lb-52" in lower:
+        mat_type = "electrodes"
+    elif "седел" in lower or "седлов" in lower:
+        mat_type = "saddle_pe"
+    elif "тройник" in lower:
+        mat_type = "tee_pe"
+    elif "отвод" in lower:
+        mat_type = "elbow_pe"
+    elif "муфт" in lower:
+        mat_type = "coupling_pe"
+    elif "заглушк" in lower:
+        mat_type = "cap_pe"
+    elif "переход" in lower:
+        mat_type = "reducer_pe"
+    elif "головн" in lower:
+        mat_type = "head_pe"
+    elif "фитинг" in lower:
+        mat_type = "fittings_pe"
+
+    # Manufacturer
+    manufacturer = ""
+    for mfg in ["Полипластик", "Elofit", "GF", "FOX", "OLFUSE", "ИММИД", "Эльтон"]:
+        if mfg.lower() in lower:
+            manufacturer = mfg
+            break
+
+    # Diameters
+    diams = []
+    for dm in re.finditer(r"(?:Д|D|Ø|∅|Ду)\s*(\d{2,3}(?:[хx×]\d{2,3})?)", name, re.IGNORECASE):
+        val = dm.group(1).replace("х", "x").replace("×", "x")
+        if val not in diams:
+            diams.append(val)
+    if not diams:
+        for dm in re.finditer(r"\b(32|57|63|90|110|159|160|225|250|315)(?:[хx×](\d{2,3}))?\b", name):
+            val = dm.group(1) + (f"x{dm.group(2)}" if dm.group(2) else "")
+            if val not in diams:
+                diams.append(val)
+
+    # Certificate number & validity period
+    cert_from, cert_to, batch_date = "", "", ""
+    m_range = re.search(r"[сc]\s*(\d{2}\.\d{2}\.\d{4})\s*по\s*(\d{2}\.\d{2}\.\d{4})", name, re.IGNORECASE)
+    if m_range:
+        cert_from = parse_dmy(m_range.group(1)) or ""
+        cert_to = parse_dmy(m_range.group(2)) or ""
+
+    number = ""
+    m_gs = re.search(r"ГАЗСЕРТ\s*(?:серт\.?\s*)?(\d{2,5})", name, re.IGNORECASE)
+    if m_gs:
+        num_short = m_gs.group(1)
+        # Map known GAZSERT short numbers to full registry numbers from ИСХОДНИК
+        known_full = {
+            "397": ("ЮАЧ1.RU.1406.Н.00397", "2025-03-14", "2027-07-16"),
+            "314": ("ЮАЧ1.RU.1406.Н.00314", "2024-06-15", "2027-06-14"),
+            "210": ("ЮАЧ1.RU.1406.H.00210", "2022-12-29", "2025-12-28"),
+            "211": ("ЮАЧ1.RU.1406.H.00211", "2022-12-30", "2025-12-29"),
+            "466": ("ЮАЧ1.RU.1406.Н.00466", "2025-12-29", "2028-12-28"),
+            "256": ("ЮАЧ1.RU.1406.H.00256", "2023-09-18", "2026-09-17"),
+            "270": ("ЮАЧ1.RU.1406.H.00270", "2023-12-22", "2026-12-21"),
+            "392": ("ЮАЧ1.RU.1406.Н.00392", "2025-02-28", "2026-12-21"),
+            "486": ("ЮАЧ1.RU.1406.Н.00486", "2026-05-08", "2029-05-07"),
+            "487": ("ЮАЧ1.RU.1406.Н.00487", "2026-05-19", "2029-05-18"),
+        }
+        if num_short in known_full:
+            number, kf, kt = known_full[num_short]
+            cert_from = cert_from or kf
+            cert_to = cert_to or kt
+        else:
+            number = f"ГАЗСЕРТ №{num_short}"
+    else:
+        number = re.sub(r"\.(pdf|jpg|jpeg|png)$", "", name, flags=re.IGNORECASE)
+
+    if kind == "passport":
+        m_d = re.search(r"(\d{2}\.\d{2}\.\d{4})", name)
+        if m_d:
+            batch_date = parse_dmy(m_d.group(1)) or ""
+        else:
+            m_d2 = re.search(r"(\d{2}\.\d{2}\.\d{2})(?!\d)", name)
+            if m_d2:
+                batch_date = parse_dmy(m_d2.group(1)) or ""
+            else:
+                m_my = re.search(r"\b(\d{2}\.\d{4})\b", name)
+                if m_my:
+                    batch_date = parse_dmy(m_my.group(1)) or ""
+                else:
+                    m_y = re.search(r"\b(202[2-9])\b", norm)
+                    if m_y:
+                        batch_date = f"{m_y.group(1)}-01-15"
+
+    return {
+        "name": name,
+        "path": norm,
+        "category": category,
+        "kind": kind,
+        "materialType": mat_type,
+        "diameters": diams,
+        "manufacturer": manufacturer,
+        "number": number,
+        "from": cert_from,
+        "to": cert_to,
+        "batchDate": batch_date,
+    }
+
+
+def cmd_parse_vor(pdf_path: str):
+    r = subprocess.run(["pdftotext", "-layout", pdf_path, "-"], capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"pdftotext failed: {r.stderr.decode('utf-8', errors='replace')}")
+    text = r.stdout.decode("utf-8", errors="replace")
+    lines = [l.rstrip() for l in text.splitlines()]
+    full_compact = re.sub(r"\s+", " ", text)
+
+    # Extract stamp metadata
+    m_code = re.search(r"\b(\d+/\d+/\d+[_-]\d{6,10}-[А-ЯA-Z]+)\b", text)
+    code = m_code.group(1) if m_code else ""
+    pressure = "ВД" if "высокого давления" in full_compact.lower() else ("НД" if "низкого давления" in full_compact.lower() else "")
+
+    m_cust = re.search(r"Заказчик:\s*([^\n]+)", text)
+    customer = m_cust.group(1).strip() if m_cust else ""
+    m_app = re.search(r"Заявитель:\s*([^.\n]+)", full_compact)
+    applicant = m_app.group(1).strip() if m_app else ""
+
+    # Parse rows and detect materials
+    rows = []
+    section = "Общие"
+    gnb_count = 0
+    gnb_pits = ""
+
+    # Clean table rows by joining wrapped lines
+    current_row = None
+    for raw in lines:
+        s = raw.strip()
+        if not s:
+            continue
+        if "Земляные работы" in s:
+            section = "Земляные работы"
+            continue
+        if "Монтаж газопровода высокого давления" in s:
+            section = "Монтаж газопровода высокого давления"
+            pressure = "ВД"
+            continue
+        if "Монтаж газопровода низкого давления" in s:
+            section = "Монтаж газопровода низкого давления"
+            pressure = "НД"
+            continue
+        if any(stop in s for stop in ["Копировал", "Формат A", "Изм.", "Ведомость объемов работ", "Наружный газопровод"]):
+            if current_row:
+                rows.append(current_row)
+                current_row = None
+            continue
+
+        # Match numbered or dashed table row: e.g. "1   Монтаж трубы ...   м   33,4"
+        m_item = re.match(r"^(\d{1,2})\s{2,}(.+?)\s{2,}(м3|м2|м³|м²|м|шт|компл|-)\s+([0-9]+(?:[.,][0-9]+)?|нет)\b", s)
+        if m_item:
+            if current_row:
+                rows.append(current_row)
+            current_row = {
+                "section": section,
+                "num": m_item.group(1),
+                "name": re.sub(r"\s+", " ", m_item.group(2)).strip(),
+                "unit": m_item.group(3),
+                "qty": m_item.group(4).replace(",", "."),
+            }
+            continue
+        m_sub = re.match(r"^[-–]\s*(.+?)\s{2,}(м3|м2|м³|м²|м|шт|компл)\s+([0-9]+(?:[.,][0-9]+)?)\b", s)
+        if m_sub:
+            if current_row:
+                rows.append(current_row)
+            current_row = {
+                "section": section,
+                "num": "—",
+                "name": re.sub(r"\s+", " ", m_sub.group(1)).strip(),
+                "unit": m_sub.group(2),
+                "qty": m_sub.group(3).replace(",", "."),
+            }
+            continue
+
+        # GNB count detection
+        if "Количество установок ГНБ" in s:
+            m_g = re.search(r"шт\s+(\d+)", s)
+            if m_g:
+                gnb_count = int(m_g.group(1))
+        m_pits = re.findall(r"\d+-\d+", s)
+        if m_pits and gnb_count and not gnb_pits:
+            gnb_pits = "; ".join(m_pits)
+
+        # Continuation line for wrapped description
+        if current_row and not re.match(r"^\d+\s+\d+\s+\d+", s) and len(s) < 95 and "Заказчик" not in s:
+            if not re.search(r"\b(шт|м3|м2)\b", s):
+                current_row["name"] = (current_row["name"] + " " + s).strip()
+
+    if current_row:
+        rows.append(current_row)
+
+    # Also detect GNB count across full text if missed
+    if not gnb_count:
+        m_g2 = re.search(r"Количество установок ГНБ[^\n]*?шт\s+(\d+)", text, re.DOTALL)
+        if m_g2:
+            gnb_count = int(m_g2.group(1))
+
+    # Extract key certifiable material positions from parsed rows
+    materials = []
+    agg = {}
+
+    def add_mat(key, title, mat_type, diameter, qty_val, unit, method=""):
+        if key not in agg:
+            agg[key] = {
+                "id": key,
+                "title": title,
+                "materialType": mat_type,
+                "diameter": diameter,
+                "qty": 0.0,
+                "unit": unit,
+                "pressure": pressure or "ВД/НД",
+                "details": [],
+            }
+        try:
+            agg[key]["qty"] = round(agg[key]["qty"] + float(qty_val), 2)
+        except Exception:
+            pass
+        if method:
+            agg[key]["details"].append(f"{method}: {qty_val} {unit}")
+
+    for row in rows:
+        nm = row["name"]
+        nl = nm.lower()
+        if "монтаж трубы пэ" in nl or ("трубы пэ" in nl and "очистка" not in nl):
+            m_d = re.search(r"(63|110|160|225|32|90)[xх×]([0-9.,]+)", nm)
+            d = m_d.group(1) if m_d else "63"
+            wall = m_d.group(2) if m_d else ""
+            method = "ГНБ" if "гнб" in nl else "откр. способ"
+            add_mat(f"pipe_pe_{d}", f"Труба ПЭ100 SDR11 · Ø{d}×{wall}", "pipe_pe", d, row["qty"], row["unit"], method)
+        elif "монтаж трубы стальной" in nl:
+            m_d = re.search(r"(57|159|108|89|76)[xх×]([0-9.,]+)", nm)
+            d = m_d.group(1) if m_d else "57"
+            wall = m_d.group(2) if m_d else ""
+            add_mat(f"pipe_steel_{d}", f"Труба стальная ГОСТ 10704-91 · Ø{d}×{wall}", "pipe_steel", d, row["qty"], row["unit"], pressure)
+        elif "отвод" in nl and ("пэ" in nl or "зн" in nl):
+            m_d = re.search(r"(63|110|160|225)", nm)
+            d = m_d.group(1) if m_d else "160"
+            add_mat(f"elbow_pe_{d}", f"Отвод 90° эл./св. ПЭ100 · Ø{d}", "elbow_pe", d, row["qty"], row["unit"], pressure)
+        elif "сварка стыков пэ" in nl and "зн" in nl:
+            d = "160" if pressure == "НД" else "63"
+            add_mat(f"coupling_pe_{d}", f"Фитинги ПЭ100 эл./св. (муфты/отводы) · Ø{d}", "coupling_pe", d, row["qty"], row["unit"], f"стыков ЗН ({pressure})")
+        elif "провода-спутника" in nl or "кабел" in nl:
+            add_mat("cable_puvng", "Кабель ПуВнг(А)-LS 1×4 450/750В", "cable", "", row["qty"], row["unit"], pressure)
+        elif "сигнальной ленты" in nl:
+            add_mat("tape_lsg", "Сигнальная лента ЛСГ 200", "tape", "", row["qty"], row["unit"], pressure)
+        elif "установка грпш" in nl:
+            add_mat("grpsh_main", "ГРПШ-РДНК-400М-1/1… (зав. №051351)", "grpsh", "", row["qty"], row["unit"], "ООО «Эльтон»")
+
+    for m in agg.values():
+        m["desc"] = f"{m['pressure']} · {m['qty']} {m['unit']}" + (f" ({', '.join(m['details'])})" if m["details"] else "")
+        materials.append(m)
+
+    return {
+        "ok": True,
+        "meta": {
+            "code": code,
+            "pressure": pressure,
+            "customer": customer,
+            "applicant": applicant,
+            "gnbCount": gnb_count,
+            "gnbPits": gnb_pits,
+            "fileName": Path(pdf_path).name,
+        },
+        "rowCount": len(rows),
+        "rows": rows,
+        "materials": materials,
+    }
+
+
+def date_in_range(target_iso: str, from_iso: str, to_iso: str) -> str:
+    if not target_iso or not to_iso:
+        return "unknown"
+    if from_iso and target_iso < from_iso:
+        return "future"
+    if target_iso > to_iso:
+        return "expired"
+    return "valid"
+
+
+def cmd_match(archive_json_path: str, payload_json_path: str):
+    archive = json.loads(Path(archive_json_path).read_text("utf-8"))
+    items = archive.get("items", []) if isinstance(archive, dict) else archive
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+
+    materials = payload.get("materials", [])
+    purchase_date = payload.get("purchaseDate", "2026-04-22")
+    permission_date = payload.get("permissionDate", "2026-03-10")
+
+    results = []
+    for mat in materials:
+        mtype = mat.get("materialType", "other")
+        diam = str(mat.get("diameter", "")).strip()
+
+        # Find matching certificates
+        cert_types = {mtype}
+        if mtype in ("elbow_pe", "coupling_pe", "tee_pe", "saddle_pe", "cap_pe", "head_pe", "reducer_pe"):
+            cert_types.add("fittings_pe")
+
+        matched_certs = []
+        for it in items:
+            if it.get("kind") != "cert":
+                continue
+            if it.get("materialType") not in cert_types:
+                continue
+            validity = date_in_range(purchase_date, it.get("from", ""), it.get("to", ""))
+            score = 100
+            if validity == "valid":
+                score += 50
+            elif validity == "expired":
+                score -= 30
+            if diam and diam in (it.get("diameters") or []):
+                score += 20
+            if "397" in it.get("number", "") or "466" in it.get("number", ""):
+                score += 10
+            note = (
+                f"Действует на дату поставки ({fmt_ru_date_short(purchase_date)})."
+                if validity == "valid"
+                else f"Внимание: срок истёк ({fmt_ru_date_short(it.get('to',''))}) до даты поставки ({fmt_ru_date_short(purchase_date)})!"
+                if validity == "expired"
+                else f"Начало действия ({fmt_ru_date_short(it.get('from',''))}) позже даты поставки!"
+                if validity == "future"
+                else "Требуется проверка срока действия инженером."
+            )
+            matched_certs.append({
+                "id": it.get("id"),
+                "number": it.get("number"),
+                "name": it.get("name"),
+                "manufacturer": it.get("manufacturer", ""),
+                "from": it.get("from", ""),
+                "to": it.get("to", ""),
+                "file": it.get("path", ""),
+                "url": it.get("url", ""),
+                "validity": validity,
+                "score": score,
+                "note": note,
+            })
+        matched_certs.sort(key=lambda x: (-x["score"], x["number"]))
+
+        # Find matching batch passports
+        matched_passports = []
+        for it in items:
+            if it.get("kind") != "passport":
+                continue
+            if it.get("materialType") != mtype:
+                continue
+            it_diams = it.get("diameters") or []
+            if diam and it_diams and not any(d == diam or d.startswith(diam + "x") for d in it_diams):
+                continue
+            bdate = it.get("batchDate", "")
+            # Prefer closest passport dated <= purchase_date
+            delta_days = 9999
+            is_before = False
+            if bdate and purchase_date:
+                try:
+                    d_b = datetime.date.fromisoformat(bdate)
+                    d_p = datetime.date.fromisoformat(purchase_date)
+                    diff = (d_p - d_b).days
+                    is_before = diff >= 0
+                    delta_days = abs(diff)
+                except Exception:
+                    pass
+            p_score = (200 if is_before else 50) - min(delta_days, 180)
+            matched_passports.append({
+                "id": it.get("id"),
+                "number": it.get("number"),
+                "name": it.get("name"),
+                "manufacturer": it.get("manufacturer", ""),
+                "date": bdate,
+                "file": it.get("path", ""),
+                "url": it.get("url", ""),
+                "isBeforePurchase": is_before,
+                "score": p_score,
+            })
+        matched_passports.sort(key=lambda x: (-x["score"], x["date"]))
+
+        if not matched_certs and not matched_passports:
+            status = "missing"
+        elif matched_certs and any(c["validity"] == "expired" for c in matched_certs[:2]):
+            status = "review"
+        elif matched_certs and matched_certs[0]["validity"] == "valid":
+            status = "suggested"
+        else:
+            status = "review"
+
+        results.append({
+            **mat,
+            "status": status,
+            "candidates": matched_certs[:6],
+            "passports": matched_passports[:6],
+            "recommendedCertIdx": 0 if matched_certs else -1,
+            "recommendedPassportIdx": 0 if matched_passports else -1,
+        })
+
+    return {
+        "ok": True,
+        "archiveTotal": len(items),
+        "purchaseDate": purchase_date,
+        "permissionDate": permission_date,
+        "results": results,
+    }
+
+
+def cmd_generate_excel(template_xlsx: str, payload_json_path: str, out_xlsx: str):
+    """
+    Surgically updates specific string cells in sheet ИСХОДНИК (xl/worksheets/sheet121.xml)
+    and appends new shared strings in xl/sharedStrings.xml, leaving all 124 other sheets,
+    formulas, drawings, styles, and print layouts 100% byte-for-byte untouched!
+    """
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+    obj_name = str(payload.get("objectName") or "").strip()
+    short_addr = str(payload.get("shortAddress") or "").strip()
+    project_code = str(payload.get("projectCode") or "").strip()
+    approval_text = str(payload.get("approvalText") or "").strip()
+    grpsh_model = str(payload.get("grpshModel") or "").strip()
+    grpsh_serial = str(payload.get("grpshSerial") or "").strip()
+    grpsh_passport = str(payload.get("grpshPassport") or "").strip()
+    certs_vd = str(payload.get("certsVd") or "").strip()
+    certs_nd = str(payload.get("certsNd") or "").strip()
+    certs_steel = str(payload.get("certsSteel") or "").strip()
+
+    updates = {}
+    if obj_name:
+        updates["D2"] = obj_name
+    if short_addr:
+        updates["D5"] = short_addr
+    if project_code:
+        updates["D13"] = project_code
+    if approval_text:
+        updates["K13"] = approval_text
+    if certs_vd:
+        updates["D320"] = certs_vd
+    if certs_steel:
+        updates["D324"] = certs_steel
+    if grpsh_model:
+        updates["D327"] = grpsh_model
+    if grpsh_model and grpsh_serial:
+        updates["D328"] = f"{grpsh_model} (заводской номер {grpsh_serial})"
+    if grpsh_passport:
+        updates["D332"] = grpsh_passport
+    if certs_nd:
+        updates["D370"] = certs_nd
+
+    NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ET.register_namespace("", NS)
+
+    with zipfile.ZipFile(template_xlsx, "r") as zin:
+        wb = ET.fromstring(zin.read("xl/workbook.xml"))
+        rels = ET.fromstring(zin.read("xl/_rels/workbook.xml.rels"))
+        rel_map = {el.attrib["Id"]: el.attrib["Target"] for el in rels}
+        target_sheet = None
+        for sh in wb.findall(f".//{{{NS}}}sheet"):
+            if sh.attrib.get("name") == "ИСХОДНИК":
+                rid = sh.attrib[f"{{{R_NS}}}id"]
+                target_sheet = "xl/" + rel_map[rid].lstrip("/")
+                break
+        if not target_sheet:
+            raise RuntimeError("Sheet ИСХОДНИК not found in template")
+
+        ss_root = ET.fromstring(zin.read("xl/sharedStrings.xml"))
+        existing_si = ss_root.findall(f"{{{NS}}}si")
+        next_idx = len(existing_si)
+
+        cell_to_sst = {}
+        for ref, text_val in updates.items():
+            si = ET.SubElement(ss_root, f"{{{NS}}}si")
+            t_el = ET.SubElement(si, f"{{{NS}}}t")
+            if text_val.startswith(" ") or text_val.endswith(" "):
+                t_el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            t_el.text = text_val
+            cell_to_sst[ref] = str(next_idx)
+            next_idx += 1
+
+        ss_root.set("count", str(next_idx))
+        ss_root.set("uniqueCount", str(next_idx))
+        new_ss_xml = ET.tostring(ss_root, encoding="utf-8", xml_declaration=True)
+
+        # Patch only the target cell <v> tags in sheet121.xml using ET
+        # Preserve extra namespaces present on worksheet root
+        sheet_bytes = zin.read(target_sheet)
+        # Collect namespace declarations from original header so Excel stays 100% happy
+        for m_ns in re.finditer(rb'xmlns:([a-zA-Z0-9_]+)="([^"]+)"', sheet_bytes[:1500]):
+            ET.register_namespace(m_ns.group(1).decode(), m_ns.group(2).decode())
+
+        sh_root = ET.fromstring(sheet_bytes)
+        updated_cells = []
+        for c in sh_root.findall(f".//{{{NS}}}c"):
+            ref = c.attrib.get("r")
+            if ref in cell_to_sst:
+                c.set("t", "s")
+                v_el = c.find(f"{{{NS}}}v")
+                if v_el is None:
+                    v_el = ET.SubElement(c, f"{{{NS}}}v")
+                v_el.text = cell_to_sst[ref]
+                updated_cells.append(ref)
+
+        new_sheet_xml = ET.tostring(sh_root, encoding="utf-8", xml_declaration=True)
+
+        with zipfile.ZipFile(out_xlsx, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename == "xl/sharedStrings.xml":
+                    zout.writestr(item, new_ss_xml)
+                elif item.filename == target_sheet:
+                    zout.writestr(item, new_sheet_xml)
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+
+    return {"ok": True, "updatedCells": updated_cells, "sheet": target_sheet, "size": Path(out_xlsx).stat().st_size}
+
+
+def patch_docx_paragraphs(src_docx: Path, dst_docx: Path, replacements: dict):
+    """
+    Replaces text inside specific matching paragraphs of word/document.xml
+    while preserving paragraph/run formatting.
+    """
+    W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(src_docx, "r") as zin:
+        xml_bytes = zin.read("word/document.xml")
+        for m_ns in re.finditer(rb'xmlns:([a-zA-Z0-9_]+)="([^"]+)"', xml_bytes[:4000]):
+            ET.register_namespace(m_ns.group(1).decode(), m_ns.group(2).decode())
+        root = ET.fromstring(xml_bytes)
+
+        for p in root.iter(f"{{{W_NS}}}p"):
+            t_nodes = list(p.iter(f"{{{W_NS}}}t"))
+            if not t_nodes:
+                continue
+            full_text = "".join(t.text or "" for t in t_nodes)
+            new_text = full_text
+            for kind, fn in replacements.items():
+                new_text = fn(new_text)
+            if new_text != full_text:
+                t_nodes[0].text = new_text
+                t_nodes[0].set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                for extra in t_nodes[1:]:
+                    extra.text = ""
+
+        new_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        with zipfile.ZipFile(dst_docx, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename == "word/document.xml":
+                    zout.writestr(item, new_xml)
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+
+
+def cmd_generate_word(templates_dir: str, payload_json_path: str, out_path: str, act_num: str = "all"):
+    payload = json.loads(Path(payload_json_path).read_text("utf-8"))
+    act_date_long = fmt_ru_date_long(payload.get("actDate") or payload.get("sourceDate") or "2026-07-03")
+    obj_name = str(payload.get("objectName") or "").strip()
+    certs_summary = str(payload.get("certsSummary") or "").strip()
+    grpsh_summary = str(payload.get("grpshPassport") or "").strip()
+    grpsh_serial = str(payload.get("grpshSerial") or "").strip()
+
+    def build_repls(num: int):
+        repls = {
+            "date": lambda s: re.sub(r"\d{1,2}\s+[а-яё]+\s+20\d{2}\s*г\.?", act_date_long, s, flags=re.IGNORECASE)
+            if ("Настоящий акт составлен" in s or s.strip().startswith("от ") or "договор №" in s) else s,
+        }
+        if obj_name:
+            repls["obj"] = lambda s: obj_name if ("Подключение (технологическое присоединение)" in s and "Заявитель:" in s) else s
+        if num in (1, 2) and certs_summary:
+            repls["certs"] = lambda s: certs_summary if ("сертификат соответствия" in s.lower() and len(s) > 80) else s
+        if num == 3 and grpsh_summary:
+            repls["grpsh_cert"] = lambda s: grpsh_summary if ("паспорт б/н" in s.lower() and "грпш" in s.lower()) else s
+        if num == 3 and grpsh_serial:
+            repls["grpsh_sn"] = lambda s: re.sub(r"заводской номер\s+\d+", f"заводской номер {grpsh_serial}", s)
+        return repls
+
+    tdir = Path(templates_dir)
+    act_files = {
+        "1": ("Акт верификации №1.docx", "Акт_верификации_1_18-9-1.docx"),
+        "2": ("Акт верификации №2.docx", "Акт_верификации_2_18-9-1.docx"),
+        "3": ("Акт верификации №3 ГРПШ.docx", "Акт_верификации_3_ГРПШ_18-9-1.docx"),
+    }
+
+    if act_num in act_files:
+        src_name, _ = act_files[act_num]
+        patch_docx_paragraphs(tdir / src_name, Path(out_path), build_repls(int(act_num)))
+        return {"ok": True, "mode": f"act-{act_num}", "size": Path(out_path).stat().st_size}
+
+    # Build ZIP bundle with all 3 updated Word acts + manifest
+    tmp_dir = Path(out_path).parent
+    generated = []
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zbundle:
+        for num_str, (src_name, dst_name) in act_files.items():
+            tmp_doc = tmp_dir / f".tmp_act_{num_str}_{os.getpid()}.docx"
+            try:
+                patch_docx_paragraphs(tdir / src_name, tmp_doc, build_repls(int(num_str)))
+                zbundle.write(tmp_doc, arcname=dst_name)
+                generated.append(dst_name)
+            finally:
+                if tmp_doc.exists():
+                    tmp_doc.unlink()
+        manifest = [
+            f"Пакет актов верификации (ООО «ПРАНА»)",
+            f"Объект: {obj_name}",
+            f"Шифр: {payload.get('projectCode', '18/9/1_25050350-ГСН')}",
+            f"Дата актов: {act_date_long}",
+            "",
+            "Файлы в архиве:",
+            *[f"  - {g}" for g in generated],
+        ]
+        zbundle.writestr("Опись_актов.txt", "\n".join(manifest).encode("utf-8"))
+
+    return {"ok": True, "mode": "zip", "files": generated, "size": Path(out_path).stat().st_size}
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(json.dumps({"ok": False, "error": "Missing command"}))
+        sys.exit(1)
+    cmd = sys.argv[1]
+    try:
+        if cmd == "parse-vor":
+            out = cmd_parse_vor(sys.argv[2])
+        elif cmd == "match":
+            out = cmd_match(sys.argv[2], sys.argv[3])
+        elif cmd == "generate-excel":
+            out = cmd_generate_excel(sys.argv[2], sys.argv[3], sys.argv[4])
+        elif cmd == "generate-word":
+            out = cmd_generate_word(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else "all")
+        elif cmd == "parse-filename":
+            out = {"ok": True, "item": classify_archive_entry(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")}
+        else:
+            raise ValueError(f"Unknown command: {cmd}")
+        print(json.dumps(out, ensure_ascii=False))
+    except Exception as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

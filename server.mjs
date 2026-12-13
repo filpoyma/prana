@@ -3,11 +3,21 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const execFileAsync = promisify(execFile);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = Number(process.env.PORT || 8796);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || '/var/www/prana-org.pro/data');
+const TEMPLATES_DIR = path.resolve(process.env.TEMPLATES_DIR || path.join(__dirname, 'templates'));
+const ENGINE_PY = path.join(__dirname, 'pilot_engine.py');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+const TMP_DIR = path.join(DATA_DIR, 'tmp');
+const ARCHIVE_INDEX_FILE = path.join(DATA_DIR, 'archive-index.json');
 const LEGACY_STATE_FILE = path.join(DATA_DIR, 'state.json');
 const MAPS_FILE = path.join(DATA_DIR, 'maps.json');
 
@@ -26,6 +36,35 @@ const INLINE_SAFE_MIME = new Set([
 ]);
 
 await fsp.mkdir(UPLOADS_DIR, { recursive: true });
+await fsp.mkdir(TMP_DIR, { recursive: true });
+
+async function runPilotEngine(args) {
+  const { stdout } = await execFileAsync('python3', [ENGINE_PY, ...args], { maxBuffer: 16 * 1024 * 1024 });
+  const parsed = JSON.parse(stdout);
+  if (!parsed.ok) throw new Error(parsed.error || 'Pilot engine error');
+  return parsed;
+}
+
+async function readArchiveIndex() {
+  try {
+    return JSON.parse(await fsp.readFile(ARCHIVE_INDEX_FILE, 'utf8'));
+  } catch {
+    try {
+      const seed = JSON.parse(await fsp.readFile(path.join(__dirname, 'archive-index.json'), 'utf8'));
+      await fsp.writeFile(ARCHIVE_INDEX_FILE, JSON.stringify(seed, null, 2), 'utf8');
+      return seed;
+    } catch {
+      return { version: 1, total: 0, items: [] };
+    }
+  }
+}
+
+async function saveArchiveIndex(indexObj) {
+  indexObj.total = indexObj.items.length;
+  const tmp = `${ARCHIVE_INDEX_FILE}.${process.pid}.${Date.now()}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(indexObj, null, 2), 'utf8');
+  await fsp.rename(tmp, ARCHIVE_INDEX_FILE);
+}
 
 /** @type {{ maps: Array<{ id: string, name: string, rev: number, createdAt: string, updatedAt: string | null, state: any }> }} */
 let store = { maps: [] };
@@ -263,6 +302,164 @@ const server = http.createServer(async (req, res) => {
         await fsp.writeFile(tmp, JSON.stringify(payload), 'utf8');
         await fsp.rename(tmp, qFile);
         return sendJson(res, 200, { ok: true, ...payload });
+      }
+    }
+
+    // === Level 2 Pilot API (Queue 1: Archive Index, ВОР Parser, Auto-Matcher, Real Excel & Word Generation) ===
+    if (method === 'GET' && pathname === '/api/pilot/archive') {
+      const idx = await readArchiveIndex();
+      return sendJson(res, 200, idx);
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/archive/upload') {
+      const buf = await readBuffer(req, MAX_FILE_BYTES);
+      if (!buf.length) return sendJson(res, 400, { error: 'Пустой файл.' });
+      const name = sanitizeFilename(req.headers['x-file-name']);
+      const mime = sanitizeMime(req.headers['content-type']);
+      const cat = sanitizeMapName(req.headers['x-category'] ? decodeURIComponent(String(req.headers['x-category'])) : '', 'Загруженные');
+      const id = 'doc-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+      const meta = { id, name, size: buf.length, mime, uploadedAt: new Date().toISOString(), url: `/api/files/${id}` };
+      await fsp.writeFile(path.join(UPLOADS_DIR, id), buf);
+      await fsp.writeFile(path.join(UPLOADS_DIR, `${id}.json`), JSON.stringify(meta), 'utf8');
+
+      const parsed = await runPilotEngine(['parse-filename', `${cat}/${name}`, cat]);
+      const entry = {
+        ...parsed.item,
+        id,
+        url: meta.url,
+        size: buf.length,
+        source: 'uploaded',
+        uploadedAt: meta.uploadedAt,
+      };
+      const idx = await readArchiveIndex();
+      idx.items.unshift(entry);
+      await saveArchiveIndex(idx);
+      return sendJson(res, 201, { ok: true, item: entry, total: idx.total });
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/parse-vor') {
+      const ctype = String(req.headers['content-type'] || '').toLowerCase();
+      if (ctype.includes('application/json')) {
+        const body = await readJsonBody(req, 64 * 1024);
+        const sample = body?.sample || 'both';
+        const filesToParse = sample === 'vd'
+          ? [path.join(TEMPLATES_DIR, 'ВОР в.д..pdf')]
+          : sample === 'nd'
+            ? [path.join(TEMPLATES_DIR, 'ВОР н.д..pdf')]
+            : [path.join(TEMPLATES_DIR, 'ВОР в.д..pdf'), path.join(TEMPLATES_DIR, 'ВОР н.д..pdf')];
+        const parsedList = [];
+        for (const fp of filesToParse) {
+          parsedList.push(await runPilotEngine(['parse-vor', fp]));
+        }
+        // Merge materials across ВД + НД cleanly
+        const mergedMap = new Map();
+        let totalRows = 0, totalGnb = 0;
+        const allRows = [];
+        for (const p of parsedList) {
+          totalRows += p.rowCount || 0;
+          totalGnb += p.meta?.gnbCount || 0;
+          allRows.push(...(p.rows || []));
+          for (const m of p.materials || []) {
+            if (!mergedMap.has(m.id)) {
+              mergedMap.set(m.id, { ...m, details: [...(m.details || [])] });
+            } else {
+              const ex = mergedMap.get(m.id);
+              ex.qty = Math.round((Number(ex.qty || 0) + Number(m.qty || 0)) * 100) / 100;
+              ex.details.push(...(m.details || []));
+              ex.pressure = ex.pressure === m.pressure ? ex.pressure : 'ВД + НД';
+              ex.desc = `${ex.pressure} · ${ex.qty} ${ex.unit} (${ex.details.join(', ')})`;
+            }
+          }
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          meta: {
+            code: parsedList[0]?.meta?.code || '18/9/1_25050350-ГСН',
+            customer: parsedList[0]?.meta?.customer || '',
+            applicant: parsedList[0]?.meta?.applicant || '',
+            gnbCount: totalGnb,
+            files: parsedList.map((p) => p.meta?.fileName),
+          },
+          rowCount: totalRows,
+          rows: allRows,
+          materials: [...mergedMap.values()],
+        });
+      }
+
+      // Raw PDF upload parsing
+      const buf = await readBuffer(req, MAX_FILE_BYTES);
+      if (!buf.length) return sendJson(res, 400, { error: 'Пустой PDF-файл.' });
+      const tmpPdf = path.join(TMP_DIR, `vor_${process.pid}_${Date.now()}.pdf`);
+      try {
+        await fsp.writeFile(tmpPdf, buf);
+        const parsed = await runPilotEngine(['parse-vor', tmpPdf]);
+        parsed.meta.fileName = sanitizeFilename(req.headers['x-file-name'] || 'ВОР.pdf');
+        return sendJson(res, 200, parsed);
+      } finally {
+        await fsp.unlink(tmpPdf).catch(() => {});
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/match') {
+      const body = await readJsonBody(req, 512 * 1024);
+      await readArchiveIndex(); // ensure archive-index.json exists in DATA_DIR
+      const tmpIn = path.join(TMP_DIR, `match_${process.pid}_${Date.now()}.json`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        const matched = await runPilotEngine(['match', ARCHIVE_INDEX_FILE, tmpIn]);
+        return sendJson(res, 200, matched);
+      } finally {
+        await fsp.unlink(tmpIn).catch(() => {});
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/generate-excel') {
+      const body = await readJsonBody(req, 512 * 1024);
+      const templateXlsx = path.join(TEMPLATES_DIR, '18_9_1_нов_подземка_надземка_НИ_ГНБ_11шт_ВД_НД_ГРПШ_Прана_Маркс.xlsx');
+      const tmpIn = path.join(TMP_DIR, `xl_in_${process.pid}_${Date.now()}.json`);
+      const tmpOut = path.join(TMP_DIR, `xl_out_${process.pid}_${Date.now()}.xlsx`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        await runPilotEngine(['generate-excel', templateXlsx, tmpIn, tmpOut]);
+        const outBuf = await fsp.readFile(tmpOut);
+        const safeCode = String(body?.projectCode || '18_9_1').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_').slice(0, 40);
+        const fileName = `${safeCode}_ИТД_ИСХОДНИК_ПРАНА.xlsx`;
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Length': outBuf.length,
+          'Content-Disposition': `attachment; filename="ITD_ISHODNIK.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(outBuf);
+      } finally {
+        await Promise.allSettled([fsp.unlink(tmpIn), fsp.unlink(tmpOut)]);
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/pilot/generate-word') {
+      const body = await readJsonBody(req, 512 * 1024);
+      const actNum = url.searchParams.get('act') || 'all';
+      const isSingle = ['1', '2', '3'].includes(actNum);
+      const tmpIn = path.join(TMP_DIR, `wd_in_${process.pid}_${Date.now()}.json`);
+      const tmpOut = path.join(TMP_DIR, `wd_out_${process.pid}_${Date.now()}.${isSingle ? 'docx' : 'zip'}`);
+      try {
+        await fsp.writeFile(tmpIn, JSON.stringify(body), 'utf8');
+        await runPilotEngine(['generate-word', TEMPLATES_DIR, tmpIn, tmpOut, actNum]);
+        const outBuf = await fsp.readFile(tmpOut);
+        const fileName = isSingle
+          ? `Акт_верификации_${actNum}_ПРАНА.docx`
+          : `Акты_верификации_1-3_ПРАНА.zip`;
+        res.writeHead(200, {
+          'Content-Type': isSingle
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : 'application/zip',
+          'Content-Length': outBuf.length,
+          'Content-Disposition': `attachment; filename="${isSingle ? `Act_${actNum}.docx` : 'Acts_1-3.zip'}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(outBuf);
+      } finally {
+        await Promise.allSettled([fsp.unlink(tmpIn), fsp.unlink(tmpOut)]);
       }
     }
 
