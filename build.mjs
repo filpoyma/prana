@@ -25,8 +25,20 @@ html = replaceExact(
 html = replaceExact(
   html,
   '<meta name="referrer" content="no-referrer">',
-  '<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex, nofollow">',
-  'robots meta'
+  `<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`,
+  'robots & favicon meta'
+);
+html = replaceExact(
+  html,
+  '<title>ПТО · Редактор карты процесса</title>',
+  '<title>ПРАНА · Рабочее место ПТО</title>',
+  'page title'
 );
 html = replaceExact(
   html,
@@ -54,10 +66,11 @@ html = replaceExact(
 );
 
 // 2b. Update shell branding and inject authentic ООО «ПРАНА» (18/9/1) screens
+const pranaBrandSvg = `<span class="pto-monogram pto-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#edf3ff"/></linearGradient><linearGradient id="prd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ef3038"/><stop offset="100%" stop-color="#c41920"/></linearGradient><linearGradient id="pbl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="pbr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#1e40af"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#pbg)" stroke="#cbd7ec" stroke-width="2.5"/><polygon points="12,26 23,21 23,49 12,49" fill="url(#prd)"/><polygon points="26,13 39,17 39,49 26,49" fill="url(#pbl)"/><polygon points="42,23 52,27 52,49 42,49" fill="url(#pbr)"/><rect x="11" y="51" width="42" height="3.2" rx="1.6" fill="#1e3a8a"/></svg></span>`;
 html = replaceExact(
   html,
   `<div class="pto-brand"><span class="pto-monogram">ИД</span><span>Контроль<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>`,
-  `<div class="pto-brand"><span class="pto-monogram">ИД</span><span>ПРАНА<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>`,
+  `<div class="pto-brand">${pranaBrandSvg}<span>ПРАНА<span class="pto-brand-sub">Рабочее место ПТО</span></span></div>`,
   'brand title'
 );
 html = replaceExact(
@@ -175,6 +188,8 @@ html = replaceExact(
 // 6. Inject v0.4 CSS right before </style> of the review stylesheet
 const studioCss = `
 /* === v0.4 Studio: Photoshop Tool Rail, Sticky Notes, Card Documents & Server Sync === */
+#pto-prototype .pto-monogram.pto-logo-mark{background:transparent;padding:0;min-width:38px;width:38px;height:38px;border-radius:10px;box-shadow:0 3px 10px #0004;overflow:hidden;flex-shrink:0}
+#pto-prototype .pto-monogram.pto-logo-mark svg{display:block;width:38px;height:38px}
 #pto-prototype .rv-sync-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--pto-muted);padding:4px 9px;border-radius:999px;border:1px solid var(--pto-line);background:var(--pto-bg);white-space:nowrap}
 #pto-prototype .rv-sync-dot{width:7px;height:7px;border-radius:50%;background:var(--pto-green);flex-shrink:0}
 #pto-prototype .rv-sync-badge[data-sync=saving] .rv-sync-dot{background:var(--pto-amber)}
