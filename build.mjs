@@ -459,7 +459,17 @@ const studioCss = `
 
 #pto-prototype .rv-inline-add{display:flex;gap:5px;margin-top:7px}
 #pto-prototype .rv-inline-add input{flex:1;min-width:0;padding:5px 8px;font-size:11px;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-surface);color:var(--pto-ink)}
+#pto-prototype .rv-inline-add select{flex-shrink:0;padding:5px 6px;font-size:11px;font-weight:600;border:1px solid var(--pto-line);border-radius:6px;background:var(--pto-surface);color:var(--pto-ink);cursor:pointer}
 #pto-prototype .rv-inline-add button{flex-shrink:0;padding:4px 9px;min-height:26px;font-size:11px}
+#pto-prototype .rv-doc-item.rv-doc-mock{border-style:dashed;background:color-mix(in srgb,var(--pto-bg) 55%,var(--pto-surface))}
+#pto-prototype .rv-doc-name.rv-doc-mock-name{cursor:default}
+#pto-prototype .rv-doc-name.rv-doc-mock-name:hover{color:var(--pto-ink);text-decoration:none}
+#pto-prototype .rv-doc-ext[data-ext=PDF]{background:light-dark(#fee2e2,#451a1a);color:light-dark(#b91c1c,#fca5a5)}
+#pto-prototype .rv-doc-ext[data-ext=XLSX],#pto-prototype .rv-doc-ext[data-ext=XLS]{background:light-dark(#dcfce7,#143824);color:light-dark(#15803d,#86efac)}
+#pto-prototype .rv-doc-ext[data-ext=DOCX],#pto-prototype .rv-doc-ext[data-ext=DOC]{background:light-dark(#dbeafe,#172b4d);color:light-dark(#1d4ed8,#93c5fd)}
+#pto-prototype .rv-doc-ext[data-ext=DWG],#pto-prototype .rv-doc-ext[data-ext=DXF],#pto-prototype .rv-doc-ext[data-ext=STKS]{background:light-dark(#fef3c7,#422b0e);color:light-dark(#b45309,#fcd34d)}
+#pto-prototype .rv-doc-ext[data-ext=GSFX]{background:light-dark(#f3e8ff,#31184d);color:light-dark(#7e22ce,#d8b4fe)}
+#pto-prototype .rv-doc-ext[data-ext=JPG],#pto-prototype .rv-doc-ext[data-ext=PNG]{background:light-dark(#ccfbf1,#123836);color:light-dark(#0f766e,#5eead4)}
 #pto-prototype .rv-focus-sublist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 #pto-prototype .rv-focus-subitem{display:flex;align-items:center;gap:7px;font-size:11.5px;line-height:1.35}
 #pto-prototype .rv-focus-subitem[data-done=true] span{text-decoration:line-through;color:var(--pto-muted)}
@@ -1042,6 +1052,33 @@ function cardMetaBarHtml(n){
   </div>\`;
 }
 
+function docItemHtml(n, d){
+  const isMock = !!d.mock || !d.url;
+  const ext = String(d.ext || fileExt(d.name) || 'FILE').toUpperCase().slice(0, 4);
+  return \`<div class="rv-doc-item \${isMock ? 'rv-doc-mock' : ''}">
+    <span class="rv-doc-ext" data-ext="\${esc(ext)}">\${esc(ext)}</span>
+    <div class="rv-doc-info">
+      \${isMock
+        ? \`<span class="rv-doc-name rv-doc-mock-name" title="\${esc(d.name)}">\${esc(d.name)}</span><span class="rv-doc-meta">Макет · \${esc(ext)}</span>\`
+        : \`<a class="rv-doc-name" href="\${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="\${esc(d.name)}">\${esc(d.name)}</a><span class="rv-doc-meta">\${esc(fmtBytes(d.size))}</span>\`}
+    </div>
+    <div class="rv-doc-actions">
+      \${isMock ? '' : \`<a class="rv-doc-icon-btn" href="\${esc(d.url)}?download=1" download="\${esc(d.name)}" aria-label="Скачать \${esc(d.name)}" title="Скачать"><i data-lucide="download" aria-hidden="true"></i></a>\`}
+      <button type="button" class="rv-doc-icon-btn rv-delete" data-rv-action="delete-doc" data-node-id="\${n.id}" data-doc-id="\${d.id}" aria-label="Удалить \${esc(d.name)}" title="Удалить"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+    </div>
+  </div>\`;
+}
+
+const mockDocTypes = ['PDF', 'XLSX', 'DOCX', 'DWG', 'GSFX', 'STKS', 'JPG'];
+
+function mockDocAddRowHtml(n, prefix){
+  return \`<div class="rv-inline-add">
+    <input type="text" id="\${prefix}-name-\${n.id}" maxlength="140" placeholder="Добавить макет документа…">
+    <select id="\${prefix}-ext-\${n.id}" aria-label="Тип файла">\${mockDocTypes.map(t => \`<option value="\${t}">\${t}</option>\`).join('')}</select>
+    <button type="button" class="pto-button cursor-interaction" data-rv-action="add-mock-doc" data-id="\${n.id}" data-prefix="\${prefix}" title="Добавить макет документа">＋</button>
+  </div>\`;
+}
+
 function focusedCardInnerHtml(n, color){
   const ppl = effectivePeople(n);
   const subs = Array.isArray(n.subprocesses) ? n.subprocesses : [];
@@ -1104,17 +1141,8 @@ function focusedCardInnerHtml(n, color){
           <span><i data-lucide="file-text" aria-hidden="true"></i>Документы (\${docs.length})</span>
           <button type="button" class="rv-focus-btn cursor-interaction" data-rv-action="upload-doc-trigger" data-id="\${n.id}" \${isBusy ? 'disabled' : ''}>\${isBusy ? 'Загрузка…' : '＋ Загрузить'}</button>
         </div>
-        \${docs.length ? \`<div class="rv-doc-list" style="margin-top:0">\${docs.map(d => \`<div class="rv-doc-item">
-          <span class="rv-doc-ext">\${esc(fileExt(d.name))}</span>
-          <div class="rv-doc-info">
-            <a class="rv-doc-name" href="\${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="\${esc(d.name)}">\${esc(d.name)}</a>
-            <span class="rv-doc-meta">\${esc(fmtBytes(d.size))}</span>
-          </div>
-          <div class="rv-doc-actions">
-            <a class="rv-doc-icon-btn" href="\${esc(d.url)}?download=1" download="\${esc(d.name)}" title="Скачать"><i data-lucide="download" aria-hidden="true"></i></a>
-            <button type="button" class="rv-doc-icon-btn rv-delete" data-rv-action="delete-doc" data-node-id="\${n.id}" data-doc-id="\${d.id}" title="Удалить"><i data-lucide="trash-2" aria-hidden="true"></i></button>
-          </div>
-        </div>\`).join('')}</div>\` : '<div class="rv-focus-empty">Файлы не прикреплены — нажмите «＋ Загрузить» или перетащите на карточку</div>'}
+        \${docs.length ? \`<div class="rv-doc-list" style="margin-top:0">\${docs.map(d => docItemHtml(n, d)).join('')}</div>\` : '<div class="rv-focus-empty">Документы не добавлены — добавьте макет ниже или загрузите файл</div>'}
+        \${mockDocAddRowHtml(n, 'rv-mock-focus')}
       </section>
     </div>\`;
 }
@@ -1276,17 +1304,8 @@ function docsInspectorHtml(n){
       <strong>\${isBusy ? 'Загружаем файл на сервер…' : 'Перетащите файл сюда или нажмите'}</strong>
       <span>PDF, Excel, Word, изображения · до 20 МБ</span>
     </button>
-    \${list.length ? \`<div class="rv-doc-list">\${list.map(d => \`<div class="rv-doc-item">
-      <span class="rv-doc-ext">\${esc(fileExt(d.name))}</span>
-      <div class="rv-doc-info">
-        <a class="rv-doc-name" href="\${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="\${esc(d.name)}">\${esc(d.name)}</a>
-        <span class="rv-doc-meta">\${esc(fmtBytes(d.size))}</span>
-      </div>
-      <div class="rv-doc-actions">
-        <a class="rv-doc-icon-btn" href="\${esc(d.url)}?download=1" download="\${esc(d.name)}" aria-label="Скачать \${esc(d.name)}" title="Скачать"><i data-lucide="download" aria-hidden="true"></i></a>
-        <button type="button" class="rv-doc-icon-btn rv-delete" data-rv-action="delete-doc" data-node-id="\${n.id}" data-doc-id="\${d.id}" aria-label="Удалить \${esc(d.name)}" title="Удалить"><i data-lucide="trash-2" aria-hidden="true"></i></button>
-      </div>
-    </div>\`).join('')}</div>\` : ''}
+    \${list.length ? \`<div class="rv-doc-list">\${list.map(d => docItemHtml(n, d)).join('')}</div>\` : ''}
+    \${mockDocAddRowHtml(n, 'rv-mock-insp')}
   </div>\`;
 }
 
@@ -1480,10 +1499,10 @@ async function deleteDocFromNode(nodeId, docId){
   if(inspector?.kind !== 'new'){
     repaint();
     await flushServerSave();
-    fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
+    if(doc.url && !doc.mock) fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
   } else {
     renderInspector();
-    fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
+    if(doc.url && !doc.mock) fetch('/api/files/' + encodeURIComponent(docId), { method: 'DELETE' }).catch(() => {});
   }
   report(\`Документ «\${doc.name}» удалён из карточки.\`);
 }
@@ -2094,6 +2113,29 @@ app.addEventListener('click', e => {
       requestAnimationFrame(() => { positionFocusedCard(); drawMap(); app.querySelector('#rv-focus-sub-new-' + nodeId)?.focus(); });
       return;
     }
+    if(a === 'add-mock-doc'){
+      e.preventDefault();
+      e.stopPropagation();
+      const nodeId = actBtn.dataset.id;
+      const prefix = actBtn.dataset.prefix || 'rv-mock-focus';
+      const n = (inspector?.kind === 'new' && inspector.draft.id === nodeId) ? inspector.draft : nodeBy(nodeId);
+      const nameEl = app.querySelector('#' + prefix + '-name-' + nodeId);
+      const extEl = app.querySelector('#' + prefix + '-ext-' + nodeId);
+      let name = String(nameEl?.value || '').trim();
+      const ext = String(extEl?.value || 'PDF').toUpperCase();
+      if(!n || !name){ nameEl?.focus(); return; }
+      if(!/\.[a-z0-9]{2,5}$/i.test(name)) name = name + '.' + ext.toLowerCase();
+      if(inspector?.kind !== 'new') history();
+      if(!Array.isArray(n.docs)) n.docs = [];
+      n.docs.push({ id: uid('mock'), name, ext, mock: true });
+      if(inspector?.kind !== 'new'){
+        repaint();
+        requestAnimationFrame(() => { positionFocusedCard(); drawMap(); app.querySelector('#' + prefix + '-name-' + nodeId)?.focus(); });
+      } else {
+        renderInspector();
+      }
+      return;
+    }
   }
 });
 
@@ -2101,6 +2143,12 @@ app.addEventListener('keydown', e => {
   if(e.key === 'Escape' && focusedNodeId && modalLayer.hidden){
     e.preventDefault();
     clearFocusCard();
+    return;
+  }
+  if(e.key === 'Enter' && e.target.id?.startsWith('rv-mock-')){
+    e.preventDefault();
+    const m = e.target.id.match(/^(rv-mock-(?:focus|insp))-name-(.+)$/);
+    if(m) app.querySelector(\`[data-rv-action="add-mock-doc"][data-prefix="\${m[1]}"][data-id="\${m[2]}"]\`)?.click();
     return;
   }
   if(e.key === 'Enter' && e.target.id?.startsWith('rv-person-')){
