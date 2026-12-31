@@ -1019,10 +1019,6 @@ function dashboard(){
         <div><div class="pto-row-title">Этап 4 · Сборка ИТД (объект 18/9/1)</div><div class="pto-row-desc">Детальная схема ПТО с PDF, 125 вкладками и Актами №1–3</div></div>
         <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-itd-1891">Открыть →</button>
       </div>
-      <div class="pto-dash-maps-row">
-        <div><div class="pto-row-title">Этап 5 · Бухгалтерия и закрытие (КС-2/КС-3, УПД, 1С)</div><div class="pto-row-desc">УПД поставщиков, акты субподрядчиков, ЭДО и выгрузка в 1С</div></div>
-        <button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage5-accounting">Открыть →</button>
-      </div>
     </section>
 
     <section class="pto-panel">
@@ -1330,7 +1326,7 @@ function accounting(){
     </div>
   </section>
 
-  <div class="pto-bottom"><span class="pto-small">Синхронизировано с Этапом 3 (Смета) и Этапом 4 (ИТД ПТО)</span><div class="pto-actions" style="margin:0"><button type="button" class="pto-button cursor-interaction" data-dash-map="prana-stage5-accounting">Открыть карту Бухгалтерии →</button>${button(state.genBusy==='accounting'?'Формируем .xlsx…':'Выгрузить для 1С (.xlsx)','export-accounting','primary',!!state.genBusy)}</div></div>`;
+  <div class="pto-bottom"><span class="pto-small">Синхронизировано с Этапом 3 (Смета) и Этапом 4 (ИТД ПТО)</span>${button(state.genBusy==='accounting'?'Формируем .xlsx…':'Выгрузить для 1С (.xlsx)','export-accounting','primary',!!state.genBusy)}</div>`;
 }
 
 function task(){

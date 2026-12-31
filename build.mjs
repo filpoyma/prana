@@ -96,11 +96,40 @@ html = replaceExact(
         <button type="button" class="pto-nav cursor-interaction" data-page="archive"><i data-lucide="folder-open" aria-hidden="true"></i>Архив документов</button>`,
   'add dashboard and stage 1-3 nav items'
 );
+const partnersSectionHtml = `<section class="pto-partners" aria-labelledby="pto-partners-title">
+        <div class="pto-partners-head">
+          <div class="pto-eyebrow">ЭКОСИСТЕМА И СМЕЖНЫЕ НАПРАВЛЕНИЯ</div>
+          <h2 id="pto-partners-title">Наши партнёры</h2>
+        </div>
+        <div class="pto-partners-grid">
+          <article class="pto-partner-card">
+            <h3><a href="https://svetville.ru/" target="_blank" rel="noopener">Светвилл</a></h3>
+            <p>Архитектурное и уличное освещение загородных домов под ключ, которое гармонично дополняет инженерное оснащение газифицированных участков.</p>
+          </article>
+          <article class="pto-partner-card">
+            <h3><a href="https://createminde.org/" target="_blank" rel="noopener">CreateMinde</a></h3>
+            <p>Внедрение ИИ и автоматизация бизнес-процессов: сокращение рутины в документообороте, согласованиях и управлении инженерными проектами.</p>
+          </article>
+          <article class="pto-partner-card">
+            <h3><a href="https://promprotection.pro/" target="_blank" rel="noopener">PromProtection</a></h3>
+            <p>Промышленная защита объектов и инженерных конструкций: решения для долговечности, антикоррозийной стойкости и безопасности инфраструктуры.</p>
+          </article>
+          <article class="pto-partner-card">
+            <h3><a href="https://dom-vybor.ru/" target="_blank" rel="noopener">Дом-Выбор</a></h3>
+            <p>Подбор и сравнение загородных домов и жилых объектов — удобный старт перед проектированием коммуникаций, догазификацией и вводом в строй.</p>
+          </article>
+          <article class="pto-partner-card">
+            <h3><a href="https://dzen-light.ru/" target="_blank" rel="noopener">DZEN LIGHT</a></h3>
+            <p>Готовые комплекты и оборудование для уличного освещения дома и участка с доставкой или монтажом под ключ после завершения инженерных работ.</p>
+          </article>
+        </div>
+      </section>`;
 html = replaceExact(
   html,
   `<footer class="pto-footer"><span>Битрикс24, сетевые папки и Excel не подключены</span><span>Версия интерфейса 0.3</span></footer>`,
-  `<footer class="pto-footer"><span>ООО «ПРАНА» · Полный цикл (Очереди 0–5: AutoCAD DXF, Факт СМР, ГРАНД-Смета, ИТД 125 вкл., On-Premise)</span><span>Версия 1.1</span></footer>`,
-  'footer text'
+  `${partnersSectionHtml}
+      <footer class="pto-footer"><span>ООО «ПРАНА» · Полный цикл (Очереди 0–5: AutoCAD DXF, Факт СМР, ГРАНД-Смета, ИТД 125 вкл., On-Premise)</span><span>Версия 1.1</span></footer>`,
+  'partners section & footer text'
 );
 
 const ptoScriptStart = html.indexOf("<script>\n(()=>{\nconst root=document.getElementById('pto-prototype');");
@@ -498,6 +527,21 @@ const studioCss = `
 #pto-prototype .rv-focus-subitem-del{margin-left:auto;border:0;background:transparent;color:var(--pto-muted);cursor:pointer;width:18px;height:18px;min-height:18px;padding:0;border-radius:4px;font-size:12px}
 #pto-prototype .rv-focus-subitem-del:hover{background:var(--pto-red-fill);color:var(--pto-red)}
 #pto-prototype .rv-focus-empty{font-size:11px;color:var(--pto-muted)}
+
+/* === Partners section (static HTML before footer) === */
+#pto-prototype .pto-partners{padding:24px 32px 26px;border-top:1px solid var(--pto-line);background:color-mix(in srgb,var(--pto-surface) 55%,var(--pto-bg))}
+#pto-prototype .pto-partners-head{margin-bottom:14px}
+#pto-prototype .pto-partners-head h2{margin:3px 0 0;font-size:18px;font-weight:700;letter-spacing:-.2px;color:var(--pto-ink)}
+#pto-prototype .pto-partners-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#pto-prototype .pto-partner-card{display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid var(--pto-line);border-radius:10px;background:var(--pto-surface);transition:border-color .16s ease,box-shadow .16s ease}
+@media(hover:hover){#pto-prototype .pto-partner-card:hover{border-color:color-mix(in srgb,var(--pto-blue) 45%,var(--pto-line));box-shadow:0 6px 18px #101d330f}}
+#pto-prototype .pto-partner-card h3{margin:0;font-size:14px;font-weight:600;line-height:1.3}
+#pto-prototype .pto-partner-card h3 a{color:var(--pto-blue);text-decoration:none}
+#pto-prototype .pto-partner-card h3 a:hover{text-decoration:underline}
+#pto-prototype .pto-partner-card p{margin:0;font-size:12px;line-height:1.45;color:var(--pto-muted)}
+@media(max-width:1280px){#pto-prototype .pto-partners-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){#pto-prototype .pto-partners{padding:20px 18px}#pto-prototype .pto-partners-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#pto-prototype .pto-partners{padding:18px 14px}#pto-prototype .pto-partners-grid{grid-template-columns:1fr}}
 `;
 
 html = replaceExact(
@@ -1001,7 +1045,6 @@ function mapBarHtml(){
     'prana-stage2-smr': 'Этап 2 · СМР',
     'prana-stage3-smeta': 'Этап 3 · Смета',
     'prana-itd-1891': 'Этап 4 · ИТД 18/9/1',
-    'prana-stage5-accounting': 'Этап 5 · Бухгалтерия',
     'main': 'Основная карта',
   };
   const tabsHtml = \`<div class="rv-map-quick-pills" role="tablist" aria-label="Карты (перетащите для смены порядка)">\${mapsList.map(m =>
